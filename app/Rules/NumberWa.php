@@ -4,6 +4,7 @@ namespace App\Rules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\Http;
+use App\Services\Whatsapp;
 
 class NumberWa implements ValidationRule
 {
@@ -14,6 +15,9 @@ class NumberWa implements ValidationRule
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
+        $whatsapp = new Whatsapp();
+        $response = $whatsapp->checkWhatsapp($value);
+        dd($response);
         if (substr($value, 0, 1) === '0') {
             $to = '62' . substr($value, 1);
             $response = Http::post(env('URL_WA').'/number', [
