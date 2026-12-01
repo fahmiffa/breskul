@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Services;
 
 use App\Models\User;
@@ -12,6 +13,8 @@ class Whatsapp
      */
     public function formatNumber(string $number): string
     {
+        $number = preg_replace('/[^0-9]/', '', $number) ?? '';
+
         if (str_starts_with($number, '0')) {
             return '62' . substr($number, 1);
         }
@@ -24,13 +27,8 @@ class Whatsapp
      */
     public function send(string $to, string $message): Response
     {
-        $baseUrl = rtrim((string) (config('services.whatsapp.url') ?? env('URL_WA')), '/');
-
-        return Http::withHeaders([
-            'Content-Type'  => 'application/json',
-            'Accept'        => 'application/json',
-            'X-API-Key'     => config('services.whatsapp.X-API-Key'),
-        ])->post($baseUrl . '/api/whatsapp/send', [
+        return Http::withHeaders($this->headers())
+            ->post($this->baseUrl() . '/api/whatsapp/send', [
                 'phone'   => $this->formatNumber($to),
                 'message' => $message,
             ]);
@@ -46,23 +44,28 @@ class Whatsapp
         return $this->send($user->nomor, $message);
     }
 
-
-    public function checkWhatsapp($phone)
+    /**
+     * Check whether a phone number is registered on WhatsApp.
+     *
+     * @return array{success: bool, phone?: string, is_whatsapp?: bool, message?: string}
+     */
+    public function checkWhatsapp(string $phone): array
     {
-        $phone = preg_replace('/[^0-9]/', '', $phone);
+        $formattedPhone = $this->formatNumber($phone);
 
-        // Konversi 08 menjadi 628
-        if (str_starts_with($phone, '0')) {
-            $phone = '62' . substr($phone, 1);
+        try {
+            $response = Http::withHeaders($this->headers())
+                ->post($this->baseUrl() . '/api/whatsapp/check', [
+                    'phone' => $formattedPhone,
+                ]);
+        } catch (\Throwable $e) {
+            return [
+                'success' => false,
+                'message' => 'Gagal mengecek nomor WhatsApp',
+            ];
         }
 
-        $response = Http::withHeaders([
-        'X-API-Key'     => config('services.whatsapp.X-API-Key'),
-        ])->post($baseUrl . '/api/whatsapp/check', [
-            'phone' => $phone,
-        ]);
-
-        if ($response->failed()) {
+        if ($response->failed() || ! $response->json('success')) {
             return [
                 'success' => false,
                 'message' => 'Gagal mengecek nomor WhatsApp',
@@ -70,9 +73,26 @@ class Whatsapp
         }
 
         return [
-            'success' => true,
-            'phone' => $phone,
-            'is_whatsapp' => $response->json('is_on_whatsapp'),
+            'success'     => true,
+            'phone'       => $formattedPhone,
+            'is_whatsapp' => (bool) $response->json('data.results.is_on_whatsapp'),
+        ];
+    }
+
+    private function baseUrl(): string
+    {
+        return rtrim((string) (config('services.whatsapp.url') ?? env('URL_WA')), '/');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function headers(): array
+    {
+        return [
+            'Content-Type' => 'application/json',
+            'Accept'       => 'application/json',
+            'X-API-Key'    => config('services.whatsapp.X-API-Key'),
         ];
     }
 }
