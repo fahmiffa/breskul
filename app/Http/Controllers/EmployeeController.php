@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use App\Services\AppRole;
 
 class EmployeeController extends Controller
 {
@@ -20,10 +21,12 @@ class EmployeeController extends Controller
      */
     public function index(Request $request)
     {
+        $isApp = AppRole::isApp();
+
         $items = Employee::with(['jabatan', 'user'])
             ->latest()
-            ->when(auth()->user()->role == 1 && auth()->user()->app, function ($query) {
-                $query->where('app_id', auth()->user()->app->id);
+            ->when(auth()->user()->role != 0, function ($query) use ($isApp) {
+                $query->where('app_id', $isApp);
             })
             ->when($request->filled('jabatan_id'), function ($query) use ($request) {
                 if ($request->jabatan_id === 'none') {
@@ -33,10 +36,8 @@ class EmployeeController extends Controller
                 }
             })
             ->get();
-    
-        $app = auth()->user()->role == 1 ? auth()->user()->app->id : auth()->user()->employeeData?->app_id;
 
-        $jabatans = Jabatan::where('app_id', $app)->orderBy('name', 'asc')->get();
+        $jabatans = Jabatan::where('app_id', $isApp)->orderBy('name', 'asc')->get();
         $title = 'Master Karyawan';
         return view('master.karyawan.index', compact('items', 'title', 'jabatans'));
     }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Services\AppRole;
 
 class PermitController extends Controller
 {
@@ -12,10 +13,12 @@ class PermitController extends Controller
 
     public function index()
     {
-        $app = auth()->user()->app->id;
+        $isApp = AppRole::isApp();
 
-        $items = \App\Models\Permit::whereHas('employee', function ($q) use ($app) {
-            $q->where('app_id', $app);
+        $items = \App\Models\Permit::when(auth()->user()->role != 0, function ($query) use ($isApp) {
+            $query->whereHas('employee', function ($q) use ($isApp) {
+                $q->where('app_id', $isApp);
+            });
         })
         ->with('employee')
         ->latest()
