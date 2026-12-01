@@ -32,12 +32,12 @@ use App\Models\Teach;
 use App\Models\Device;
 use App\Services\Firebase\FirebaseMessage;
 use App\Services\PaymentWebhookService;
+use App\Services\Whatsapp;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -50,7 +50,7 @@ use App\Models\FeatureApp;
 class ApiController extends Controller
 {
 
-    public function forget(Request $request)
+    public function forget(Request $request, Whatsapp $whatsapp)
     {
 
         $validator = Validator::make(
@@ -73,7 +73,7 @@ class ApiController extends Controller
             $user = User::where('nomor', $request->hp)->first();
             if (! $user) {
                 return response()->json([
-                    'errors' => ['hp' => 'Nomor tidak valid'],
+                    'errors' => ['hp' => 'Nomor tidak valid, gunakan format 08x'],
                 ], 400);
             }
 
@@ -81,12 +81,7 @@ class ApiController extends Controller
             $user->password = bcrypt($pass);
             $user->save();
 
-            $to       = '62' . substr($user->nomor, 1);
-            $response = Http::post(env('URL_WA') . '/send', [
-                'number'  => env('NumberWa'),
-                'to'      => $to,
-                'message' => "Lupa password Anda reset Berhasil\n username : ".$user->username." \n Password : " . $pass,
-            ]);
+            $whatsapp->sendResetPassword($user, $pass);
 
             DB::commit();
 

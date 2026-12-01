@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'whatsapp' => [
+        'url'    => env('URL_WA'),
+        'X-API-Key' => env('X_API_KEY'),
+    ],
+
 ];
