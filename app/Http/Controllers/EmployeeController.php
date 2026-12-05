@@ -138,7 +138,7 @@ class EmployeeController extends Controller
         $action   = 'Edit';
         $title    = 'Form Karyawan';
         $items    = $karyawan;
-        $app = auth()->user()->role == 1 ? auth()->user()->app : auth()->user()->employeeData?->app_id;
+        $app = auth()->user()->role == 1 ? auth()->user()->app->id : auth()->user()->employeeData?->app_id;
         $jabatans = Jabatan::where('app_id', $app)->orderBy('name', 'asc')->get();
         return view('master.karyawan.form', compact('action', 'title', 'items', 'jabatans'));
     }
@@ -305,6 +305,7 @@ class EmployeeController extends Controller
         ]);
 
         $jabatan = Jabatan::findOrFail($request->jabatan_id);
+        $isApp   = AppRole::isApp();
         $isGuru  = $request->role == 3;
         $appId   = auth()->user()->app->id ?? null;
 

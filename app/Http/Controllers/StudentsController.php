@@ -122,7 +122,7 @@ class StudentsController extends Controller
             $jobId = (string) \Illuminate\Support\Str::uuid();
             \Illuminate\Support\Facades\Cache::put("job-progress-{$jobId}", 0, now()->addMinutes(10));
 
-            $appId = auth()->user()->app->id;
+            $appId = auth()->user()->role == 1 ? auth()->user()->app->id : auth()->user()->employeeData?->app_id;
 
             \App\Jobs\ImportStudentsJob::dispatch($stored, (int) $request->kelas, (int) $appId, $jobId);
 

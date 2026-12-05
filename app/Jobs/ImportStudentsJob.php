@@ -111,7 +111,7 @@ class ImportStudentsJob implements ShouldQueue
 
                         // Hanya kolom yang terisi di file yang akan menimpa data lama
                         $studentData = array_filter([
-                            // 'nis'       => $nis,
+                            'nis'       => $nis,
                             // 'gender'    => $gender,
                             // 'alamat'    => $alamat,
                             // 'hp_siswa'  => $hpSiswa,
@@ -129,9 +129,9 @@ class ImportStudentsJob implements ShouldQueue
                             DB::table('users')
                                 ->where('id', $existing->user)
                                 ->update([
-                                    // 'name'  => $name,
+                                    'name'  => $name,
                                     'nomor' => $hpParent,
-                                    // 'updated_at' => now()
+                                    'updated_at' => now()
                                 ]);
                         }
 

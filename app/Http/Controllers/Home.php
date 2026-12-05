@@ -597,14 +597,11 @@ class Home extends Controller
             $attendanceData[] = $presents->has($i) ? $presents[$i]->count() : 0;
         }
 
+        // dd($isApp,$attendanceData,$attendanceLabels);
+
         // Summary Counts
         $user = auth()->user();
-        $appId = null;
-        if ($user->role == 1) {
-            $appId = $user->app->id ?? null;
-        } elseif ($user->role == 3) {
-            $appId = $user->teacherData->app ?? null;
-        }
+        $appId = $isApp;
         
         $isAppUser = $user->role == 1 && $appId; // Keep existing behavior for Admin
         $isTeacherUser = $user->role == 3 && $appId;
