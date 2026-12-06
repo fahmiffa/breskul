@@ -29,6 +29,17 @@
                 </select>
             </div>
 
+            <!-- Filter Pembayaran -->
+            <div class="w-full sm:w-44">
+                <select x-model="selectedPayment" @change="handleFilterChange()"
+                    class="w-full border border-gray-300 ring-0 rounded-xl px-3 py-2 text-sm focus:outline-[#177245]">
+                    <option value="">Semua Pembayaran</option>
+                    @foreach($payments as $payment)
+                    <option value="{{ $payment->id }}">{{ $payment->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+
             <!-- Filter Bulan (Dropdown Select) -->
             <div class="w-full sm:w-36">
                 <select x-model="selectedMonth" @change="handleFilterChange()"
@@ -227,7 +238,7 @@
                     <select x-model="selectedClass" x-ref="assignPaymentSelect" required
                         class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
                         <option value="" data-nominal="0">-- Pilih Pembayaran --</option>
-                        @foreach (\App\Models\Payment::when(auth()->user()->app?->id, fn ($q, $appId) => $q->where('app', $appId))->latest()->get() as $item)
+                        @foreach ($payments as $item)
                         <option value="{{ $item->id }}" data-nominal="{{ $item->nominal }}">{{ $item->name }} (Rp {{ number_format($item->nominal, 0, ',', '.') }})</option>
                         @endforeach
                     </select>

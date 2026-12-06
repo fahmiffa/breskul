@@ -723,10 +723,11 @@ class Home extends Controller
                 });
             }
 
-            // Filter Periode Bulan & Tahun serta Status Tagihan
+            // Filter Periode Bulan & Tahun, Jenis Pembayaran, serta Status Tagihan
             $monthRaw = $request->input('month');
             $yearRaw = $request->input('year');
             $billFilter = $request->input('bill_filter', '');
+            $paymentFilter = is_numeric($request->input('payment_id')) ? (int) $request->input('payment_id') : null;
 
             $monthFilter = null;
             $yearFilter = is_numeric($yearRaw) ? (int) $yearRaw : null;
@@ -738,18 +739,21 @@ class Home extends Controller
                 $monthFilter = (int) $monthRaw;
             }
 
-            $applyPeriodFilter = function ($billQuery) use ($yearFilter, $monthFilter) {
+            $applyBillScope = function ($billQuery) use ($yearFilter, $monthFilter, $paymentFilter) {
                 if ($yearFilter) {
                     $billQuery->whereYear('created_at', $yearFilter);
                 }
                 if ($monthFilter) {
                     $billQuery->whereMonth('created_at', $monthFilter);
                 }
+                if ($paymentFilter) {
+                    $billQuery->where('payment_id', $paymentFilter);
+                }
             };
 
-            if (in_array($billFilter, ['has_bill', 'unpaid', 'paid'], true)) {
-                $query->whereHas('reg.bill', function ($billQuery) use ($applyPeriodFilter, $billFilter) {
-                    $applyPeriodFilter($billQuery);
+            if ($paymentFilter || in_array($billFilter, ['has_bill', 'unpaid', 'paid'], true)) {
+                $query->whereHas('reg.bill', function ($billQuery) use ($applyBillScope, $billFilter) {
+                    $applyBillScope($billQuery);
                     if ($billFilter === 'unpaid') {
                         $billQuery->where('status', 0);
                     } elseif ($billFilter === 'paid') {
@@ -758,7 +762,7 @@ class Home extends Controller
                 });
             }
 
-            // Sorting (default: prioritaskan siswa yang memiliki tagihan pada periode terpilih)
+            // Sorting (default: prioritaskan siswa yang memiliki tagihan pada filter terpilih)
             $sortBy = $request->get('sort_by', 'id');
             $sortDir = strtolower($request->get('sort_dir', 'desc')) === 'asc' ? 'asc' : 'desc';
             if (in_array($sortBy, ['nis', 'name'])) {
@@ -771,15 +775,16 @@ class Home extends Controller
                         ->where('heads.status', 1)
                         ->when($yearFilter, fn ($q) => $q->whereYear('bills.created_at', $yearFilter))
                         ->when($monthFilter, fn ($q) => $q->whereMonth('bills.created_at', $monthFilter))
+                        ->when($paymentFilter, fn ($q) => $q->where('bills.payment_id', $paymentFilter))
                 )->orderBy('students.id', $sortDir);
             }
 
-            // Eager Load reg and bills filtered by period
+            // Eager Load reg and bills filtered by period & payment
             $query->with([
                 'reg.kelas',
                 'reg.prodi',
-                'reg.bill' => function ($billQuery) use ($applyPeriodFilter) {
-                    $applyPeriodFilter($billQuery);
+                'reg.bill' => function ($billQuery) use ($applyBillScope) {
+                    $applyBillScope($billQuery);
                     $billQuery->with(['payment', 'adjustments'])->latest();
                 }
             ]);
@@ -870,10 +875,14 @@ class Home extends Controller
             '12' => 'Desember',
         ];
 
+        $payments = \App\Models\Payment::when($isAppUser, function ($q) use ($appId) {
+            $q->where('app', $appId);
+        })->latest()->get();
+
         $defaultMonth = '';
         $defaultYear = (string) $currentYear;
 
-        return view('home.pay.index', compact('title', 'classes', 'months', 'years', 'defaultMonth', 'defaultYear'));
+        return view('home.pay.index', compact('title', 'classes', 'payments', 'months', 'years', 'defaultMonth', 'defaultYear'));
     }
 
     public function assignPay(Request $request)
