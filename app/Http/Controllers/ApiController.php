@@ -270,11 +270,14 @@ class ApiController extends Controller
                     $adjustmentTotal = (float) $bill->adjustments->sum('nominal');
                     $totalNominal = max(0, $baseNominal + $adjustmentTotal);
 
+                    $bulan = Carbon::parse($data->created_at)->month;
+                    $name = $bill->payment->spp == 1 ? $bill->payment->name . ' - bulan' . $bulan : $bill->payment->name;
+
                     return [
                         'bill'             => $bill->id ?? null,
                         'status'           => $bill->status ?? null,
                         'via'              => $bill->via ?? null,
-                        'name'             => $bill->payment->name ?? null,
+                        'name'             => $name,
                         'nominal'          => isset($bill->payment->nominal) ? number_format($totalNominal, 0, ',', '.') : null,
                         'base_nominal'     => isset($bill->payment->nominal) ? number_format($baseNominal, 0, ',', '.') : null,
                         'adjustment_total' => $adjustmentTotal,
