@@ -12,10 +12,16 @@ class Payment extends Model
         'jatuh_tempo',
         'app',
         'auto_renew',
+        'spp',
+    ];
+
+    protected $attributes = [
+        'spp' => 0,
     ];
 
     protected $casts = [
         'auto_renew' => 'boolean',
+        'spp' => 'boolean',
         'jatuh_tempo' => 'date',
     ];
 }

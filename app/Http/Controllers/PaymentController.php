@@ -40,6 +40,7 @@ class PaymentController extends Controller
             'name'        => 'required|string|max:255',
             "nominal"     => "required",
             'jatuh_tempo' => 'nullable|date',
+            'spp'         => 'nullable|boolean',
         ], [
             'required' => 'Field Wajib disi',
         ]);
@@ -49,6 +50,7 @@ class PaymentController extends Controller
         $item->nominal     = $request->nominal;
         $item->jatuh_tempo = $request->jatuh_tempo;
         $item->auto_renew  = $request->boolean('auto_renew');
+        $item->spp         = $request->boolean('spp');
         $item->app         = auth()->user()->app->id;
         $item->save();
 
@@ -83,6 +85,7 @@ class PaymentController extends Controller
             'name'        => 'required|string|max:255',
             "nominal"     => "required",
             'jatuh_tempo' => 'nullable|date',
+            'spp'         => 'nullable|boolean',
         ], [
             'required' => 'Field Wajib disi',
         ]);
@@ -92,6 +95,7 @@ class PaymentController extends Controller
         $item->nominal     = $request->nominal;
         $item->jatuh_tempo = $request->jatuh_tempo;
         $item->auto_renew  = $request->boolean('auto_renew');
+        $item->spp         = $request->boolean('spp');
         $item->save();
 
         return redirect()->route('dashboard.master.pembayaran.index');
