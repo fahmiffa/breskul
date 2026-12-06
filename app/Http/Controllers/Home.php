@@ -821,6 +821,7 @@ class Home extends Controller
 
                 $head = Bill::where('head_id', $studentId)
                     ->where('payment_id', $request->class_id)
+                    ->whereMonth('created_at', now()->month)
                     ->first();
 
                 if (! $head) {
