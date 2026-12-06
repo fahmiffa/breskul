@@ -991,12 +991,14 @@ export function extraForm(students = [], extras = []) {
     };
 }
 
-export function verificationPayment(defaultMonth = "") {
+export function verificationPayment(defaultMonth = "", defaultYear = "") {
     return {
         rows: [],
         search: "",
         selectedKelas: "",
-        selectedMonth: defaultMonth || new Date().toISOString().slice(0, 7),
+        selectedMonth: defaultMonth ?? "",
+        selectedYear: defaultYear ?? "",
+        billFilter: "",
         sortColumn: "id",
         sortAsc: false,
         currentPage: 1,
@@ -1059,6 +1061,8 @@ export function verificationPayment(defaultMonth = "") {
                     search: this.search || "",
                     kelas: this.selectedKelas || "",
                     month: this.selectedMonth || "",
+                    year: this.selectedYear || "",
+                    bill_filter: this.billFilter || "",
                     sort_by: this.sortColumn || "id",
                     sort_dir: this.sortAsc ? "asc" : "desc",
                 });

@@ -8,18 +8,18 @@
 </style>
 @endpush
 @section('content')
-<div class="flex flex-col bg-white rounded-lg shadow-md p-6" x-data="verificationPayment('{{ $defaultMonth }}')">
+<div class="flex flex-col bg-white rounded-lg shadow-md p-6" x-data="verificationPayment('{{ $defaultMonth }}', '{{ $defaultYear }}')">
     <!-- Filter Bar -->
     <div class="mb-4 flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3">
-        <div class="flex flex-wrap items-center gap-2 w-full md:w-3/4">
+        <div class="flex flex-wrap items-center gap-2 w-full md:w-5/6">
             <!-- Search Input -->
-            <div class="w-full sm:w-56">
+            <div class="w-full sm:w-52">
                 <input type="text" x-model="search" @input="handleSearch()" placeholder="Cari {{ config('app.school_mode') ? 'NIS' : 'NIM' }} atau Nama..."
                     class="w-full border border-gray-300 ring-0 rounded-xl px-3 py-2 text-sm focus:outline-[#177245]" />
             </div>
 
             <!-- Filter Kelas / Prodi -->
-            <div class="w-full sm:w-44">
+            <div class="w-full sm:w-40">
                 <select x-model="selectedKelas" @change="handleFilterChange()"
                     class="w-full border border-gray-300 ring-0 rounded-xl px-3 py-2 text-sm focus:outline-[#177245]">
                     <option value="">Semua {{ config('app.school_mode') ? 'Kelas' : 'Prodi' }}</option>
@@ -29,11 +29,37 @@
                 </select>
             </div>
 
-            <!-- Filter Bulan (Default bulan berjalan) -->
-            <div class="flex items-center gap-1.5 w-full sm:w-auto">
-                <span class="text-xs font-medium text-gray-500">Bulan:</span>
-                <input type="month" x-model="selectedMonth" @change="handleFilterChange()"
-                    class="border border-gray-300 ring-0 rounded-xl px-3 py-1.5 text-sm focus:outline-[#177245]" />
+            <!-- Filter Bulan (Dropdown Select) -->
+            <div class="w-full sm:w-36">
+                <select x-model="selectedMonth" @change="handleFilterChange()"
+                    class="w-full border border-gray-300 ring-0 rounded-xl px-3 py-2 text-sm focus:outline-[#177245]">
+                    <option value="">Semua Bulan</option>
+                    @foreach($months as $num => $label)
+                    <option value="{{ $num }}">{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <!-- Filter Tahun (Dropdown Select) -->
+            <div class="w-full sm:w-32">
+                <select x-model="selectedYear" @change="handleFilterChange()"
+                    class="w-full border border-gray-300 ring-0 rounded-xl px-3 py-2 text-sm focus:outline-[#177245]">
+                    <option value="">Semua Tahun</option>
+                    @foreach($years as $yr)
+                    <option value="{{ $yr }}">{{ $yr }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <!-- Filter Status Tagihan -->
+            <div class="w-full sm:w-40">
+                <select x-model="billFilter" @change="handleFilterChange()"
+                    class="w-full border border-gray-300 ring-0 rounded-xl px-3 py-2 text-sm focus:outline-[#177245]">
+                    <option value="">Semua Siswa</option>
+                    <option value="has_bill">Punya Tagihan</option>
+                    <option value="unpaid">Belum Lunas</option>
+                    <option value="paid">Sudah Lunas</option>
+                </select>
             </div>
 
             <!-- Per Page -->
@@ -114,6 +140,9 @@
                                 <template x-for="(val, bIndex) in (row.bill || [])" :key="bIndex">
                                     <div class="flex flex-wrap items-center gap-2 bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-lg">
                                         <span class="text-xs font-semibold text-gray-800" x-text="val.name"></span>
+                                        <template x-if="val.date">
+                                            <span class="text-[10px] text-gray-500 bg-gray-200/70 px-1.5 py-0.5 rounded" x-text="val.date"></span>
+                                        </template>
                                         <span class="text-xs font-medium text-gray-700" x-text="'Rp ' + (val.nominal || '0')"></span>
                                         <template x-if="val.adjustment_count > 0">
                                             <span class="text-[10px] font-medium px-1.5 py-0.5 rounded"
@@ -194,7 +223,7 @@
                     <select x-model="selectedClass" required
                         class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
                         <option value="">-- Pilih Pembayaran --</option>
-                        @foreach (\App\Models\Payment::where('app',auth()->user()->app->id)->latest()->get() as $item)
+                        @foreach (\App\Models\Payment::when(auth()->user()->app?->id, fn ($q, $appId) => $q->where('app', $appId))->latest()->get() as $item)
                         <option value="{{ $item->id }}">{{ $item->name }} (Rp {{ number_format($item->nominal, 0, ',', '.') }})</option>
                         @endforeach
                     </select>

@@ -723,28 +723,63 @@ class Home extends Controller
                 });
             }
 
-            // Sorting
-            $sortBy = $request->get('sort_by', 'id');
-            $sortDir = strtolower($request->get('sort_dir', 'desc')) === 'asc' ? 'asc' : 'desc';
-            if (in_array($sortBy, ['nis', 'name', 'id'])) {
-                $query->orderBy($sortBy, $sortDir);
-            } else {
-                $query->latest('id');
+            // Filter Periode Bulan & Tahun serta Status Tagihan
+            $monthRaw = $request->input('month');
+            $yearRaw = $request->input('year');
+            $billFilter = $request->input('bill_filter', '');
+
+            $monthFilter = null;
+            $yearFilter = is_numeric($yearRaw) ? (int) $yearRaw : null;
+
+            if (is_string($monthRaw) && preg_match('/^(\d{4})-(\d{1,2})$/', $monthRaw, $matches)) {
+                $yearFilter = (int) $matches[1];
+                $monthFilter = (int) $matches[2];
+            } elseif (is_numeric($monthRaw) && (int) $monthRaw >= 1 && (int) $monthRaw <= 12) {
+                $monthFilter = (int) $monthRaw;
             }
 
-            // Eager Load reg and bills filtered by month
-            $monthInput = $request->get('month', date('Y-m'));
+            $applyPeriodFilter = function ($billQuery) use ($yearFilter, $monthFilter) {
+                if ($yearFilter) {
+                    $billQuery->whereYear('created_at', $yearFilter);
+                }
+                if ($monthFilter) {
+                    $billQuery->whereMonth('created_at', $monthFilter);
+                }
+            };
+
+            if (in_array($billFilter, ['has_bill', 'unpaid', 'paid'], true)) {
+                $query->whereHas('reg.bill', function ($billQuery) use ($applyPeriodFilter, $billFilter) {
+                    $applyPeriodFilter($billQuery);
+                    if ($billFilter === 'unpaid') {
+                        $billQuery->where('status', 0);
+                    } elseif ($billFilter === 'paid') {
+                        $billQuery->where('status', 1);
+                    }
+                });
+            }
+
+            // Sorting (default: prioritaskan siswa yang memiliki tagihan pada periode terpilih)
+            $sortBy = $request->get('sort_by', 'id');
+            $sortDir = strtolower($request->get('sort_dir', 'desc')) === 'asc' ? 'asc' : 'desc';
+            if (in_array($sortBy, ['nis', 'name'])) {
+                $query->orderBy($sortBy, $sortDir);
+            } else {
+                $query->orderByDesc(
+                    Bill::selectRaw('COUNT(*)')
+                        ->join('heads', 'heads.id', '=', 'bills.head_id')
+                        ->whereColumn('heads.student_id', 'students.id')
+                        ->where('heads.status', 1)
+                        ->when($yearFilter, fn ($q) => $q->whereYear('bills.created_at', $yearFilter))
+                        ->when($monthFilter, fn ($q) => $q->whereMonth('bills.created_at', $monthFilter))
+                )->orderBy('students.id', $sortDir);
+            }
+
+            // Eager Load reg and bills filtered by period
             $query->with([
                 'reg.kelas',
                 'reg.prodi',
-                'reg.bill' => function ($billQuery) use ($monthInput) {
-                    if (!empty($monthInput)) {
-                        $parts = explode('-', $monthInput);
-                        if (count($parts) === 2) {
-                            $billQuery->whereYear('created_at', $parts[0])
-                                      ->whereMonth('created_at', $parts[1]);
-                        }
-                    }
+                'reg.bill' => function ($billQuery) use ($applyPeriodFilter) {
+                    $applyPeriodFilter($billQuery);
                     $billQuery->with(['payment', 'adjustments'])->latest();
                 }
             ]);
@@ -764,6 +799,7 @@ class Home extends Controller
                         'status'                   => $bill->state ?? ($bill->status == 1 ? 'Lunas' : 'Tagihan'),
                         'via'                      => $bill->via ?? null,
                         'name'                     => $bill->payment->name ?? null,
+                        'date'                     => $bill->created_at?->translatedFormat('M Y'),
                         'nominal'                  => isset($bill->payment->nominal) ? number_format($totalNominal, 0, ',', '.') : null,
                         'base_nominal'             => isset($bill->payment->nominal) ? number_format($baseNominal, 0, ',', '.') : null,
                         'adjustment_total'         => $adjustmentTotal,
@@ -805,9 +841,39 @@ class Home extends Controller
             })->get();
         }
 
-        $defaultMonth = date('Y-m');
+        $currentYear = (int) date('Y');
+        $yearExpr = DB::getDriverName() === 'sqlite'
+            ? "CAST(strftime('%Y', created_at) AS INTEGER)"
+            : 'YEAR(created_at)';
+        $billYears = Bill::whereNotNull('created_at')
+            ->selectRaw("DISTINCT {$yearExpr} as year")
+            ->pluck('year')
+            ->filter()
+            ->map(fn ($y) => (int) $y);
+        $years = $billYears->merge(range($currentYear - 2, $currentYear + 1))
+            ->unique()
+            ->sortDesc()
+            ->values();
 
-        return view('home.pay.index', compact('title', 'classes', 'defaultMonth'));
+        $months = [
+            '01' => 'Januari',
+            '02' => 'Februari',
+            '03' => 'Maret',
+            '04' => 'April',
+            '05' => 'Mei',
+            '06' => 'Juni',
+            '07' => 'Juli',
+            '08' => 'Agustus',
+            '09' => 'September',
+            '10' => 'Oktober',
+            '11' => 'November',
+            '12' => 'Desember',
+        ];
+
+        $defaultMonth = '';
+        $defaultYear = (string) $currentYear;
+
+        return view('home.pay.index', compact('title', 'classes', 'months', 'years', 'defaultMonth', 'defaultYear'));
     }
 
     public function assignPay(Request $request)
