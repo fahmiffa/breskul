@@ -878,31 +878,84 @@ class Home extends Controller
 
     public function assignPay(Request $request)
     {
+        $rules = [
+            'student_ids'   => 'required|array|min:1',
+            'student_ids.*' => 'required|integer|exists:heads,id',
+            'class_id'      => 'required|integer|exists:payments,id',
+            'tanggal'       => 'nullable|date',
+            'use_adjustment'=> 'nullable|boolean',
+        ];
+
+        if ($request->boolean('use_adjustment')) {
+            $rules['adjustments'] = 'required|array|min:1';
+            $rules['adjustments.*.note'] = 'required|string|max:255';
+            $rules['adjustments.*.nominal'] = 'required|numeric|not_in:0';
+        }
+
+        $validator = Validator::make($request->all(), $rules, [
+            'student_ids.required'            => 'Pilih minimal 1 siswa terlebih dahulu.',
+            'class_id.required'               => 'Pilih jenis pembayaran terlebih dahulu.',
+            'tanggal.date'                    => 'Format tanggal tidak valid.',
+            'adjustments.required'            => 'Tambahkan minimal 1 biaya penyesuaian.',
+            'adjustments.*.note.required'     => 'Catatan penyesuaian wajib diisi.',
+            'adjustments.*.note.max'          => 'Catatan penyesuaian maksimal 255 karakter.',
+            'adjustments.*.nominal.required'  => 'Nominal penyesuaian wajib diisi.',
+            'adjustments.*.nominal.numeric'   => 'Nominal penyesuaian harus berupa angka.',
+            'adjustments.*.nominal.not_in'    => 'Nominal penyesuaian tidak boleh 0.',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => $validator->errors()->first(),
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
         DB::beginTransaction();
 
         try {
             $numb = 0;
+            $customCreatedAt = $request->filled('tanggal')
+                ? \Carbon\Carbon::parse($request->tanggal)->setTimeFrom(now())
+                : null;
+            $targetPeriod = $customCreatedAt ?? now();
+            $useAdjustment = $request->boolean('use_adjustment');
+            $adjustmentsInput = $useAdjustment ? ($request->input('adjustments', []) ?? []) : [];
 
             foreach ($request->student_ids as $studentId) {
 
                 $head = Bill::where('head_id', $studentId)
                     ->where('payment_id', $request->class_id)
-                    ->whereMonth('created_at', now()->month)
+                    ->whereYear('created_at', $targetPeriod->year)
+                    ->whereMonth('created_at', $targetPeriod->month)
                     ->first();
 
                 if (! $head) {
                     $bill = new Bill;
                     $bill->payment_id = $request->class_id;
                     $bill->head_id    = $studentId;
+                    if ($customCreatedAt) {
+                        $bill->created_at = $customCreatedAt;
+                    }
                     $bill->save();
+
+                    foreach ($adjustmentsInput as $adj) {
+                        $bill->adjustments()->create([
+                            'note'    => trim($adj['note']),
+                            'nominal' => (float) $adj['nominal'],
+                        ]);
+                    }
+
                     $numb++;
 
-                    $message = [
-                        'topic' => 'user_' . $bill->head->murid->users->id,
-                        'title' => 'Pembayaran',
-                        'body'  => 'Anda mempunyai pembayaran ' . $bill->payment->name,
-                    ];
-                    ProcessFcm::dispatch($message);
+                    if ($bill->head?->murid?->users) {
+                        $message = [
+                            'topic' => 'user_' . $bill->head->murid->users->id,
+                            'title' => 'Pembayaran',
+                            'body'  => 'Anda mempunyai pembayaran ' . ($bill->payment->name ?? 'Tagihan'),
+                        ];
+                        ProcessFcm::dispatch($message);
+                    }
                 }
             }
 
@@ -916,7 +969,7 @@ class Home extends Controller
             }
 
             return response()->json([
-                'message' => 'Pembayaran tidak valid'
+                'message' => 'Tagihan pembayaran pada periode tersebut sudah ada untuk siswa terpilih'
             ], 400);
         } catch (\Throwable $e) {
             DB::rollBack();

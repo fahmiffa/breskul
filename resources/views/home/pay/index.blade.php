@@ -75,7 +75,7 @@
         </div>
 
         <div class="flex justify-end">
-            <button @click="showTambahKelas = true" :disabled="selectedItems.length === 0"
+            <button @click="openAssignModal()" :disabled="selectedItems.length === 0"
                 class="cursor-pointer bg-blue-500 text-xs hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-2xl focus:outline-none focus:shadow-outline disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shadow-sm">
                 + Tambah Pembayaran
             </button>
@@ -209,33 +209,121 @@
     </div>
 
     <!-- Modal Tambah Pembayaran -->
-    <div x-show="showTambahKelas" x-cloak class="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
+    <div x-show="showTambahKelas" x-cloak class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
         x-transition>
-        <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md mx-4"
-            @click.away="showTambahKelas = false">
-            <h2 class="text-lg font-semibold text-gray-800 mb-4">
-                Tambah Bayar untuk <span class="text-green-600" x-text="selectedItems.length"></span> {{ config('app.school_mode') ? 'Murid' : 'Mahasiswa' }}
-            </h2>
+        <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto"
+            @click.away="closeAssignModal()">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-semibold text-gray-800">
+                    Tambah Bayar untuk <span class="text-green-600" x-text="selectedItems.length"></span> {{ config('app.school_mode') ? 'Murid' : 'Mahasiswa' }}
+                </h2>
+                <button type="button" @click="closeAssignModal()"
+                    class="text-gray-400 hover:text-gray-600 text-xl leading-none cursor-pointer">&times;</button>
+            </div>
 
-            <form @submit.prevent="assignPay">
-                <div class="mb-4">
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Pilih Pembayaran</label>
-                    <select x-model="selectedClass" required
+            <form @submit.prevent="assignPay" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Pilih Pembayaran</label>
+                    <select x-model="selectedClass" x-ref="assignPaymentSelect" required
                         class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
-                        <option value="">-- Pilih Pembayaran --</option>
+                        <option value="" data-nominal="0">-- Pilih Pembayaran --</option>
                         @foreach (\App\Models\Payment::when(auth()->user()->app?->id, fn ($q, $appId) => $q->where('app', $appId))->latest()->get() as $item)
-                        <option value="{{ $item->id }}">{{ $item->name }} (Rp {{ number_format($item->nominal, 0, ',', '.') }})</option>
+                        <option value="{{ $item->id }}" data-nominal="{{ $item->nominal }}">{{ $item->name }} (Rp {{ number_format($item->nominal, 0, ',', '.') }})</option>
                         @endforeach
                     </select>
                 </div>
 
-                <div class="flex justify-end gap-2 mt-6">
-                    <button type="button" @click="showTambahKelas = false"
-                        class="px-4 py-2 text-sm bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition" :disabled="isLoading">
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-sm font-medium text-gray-700">
+                            Tanggal Tagihan <span class="text-xs font-normal text-gray-400">(Opsional / default kosong)</span>
+                        </label>
+                        <template x-if="assignDate">
+                            <button type="button" @click="assignDate = ''"
+                                class="text-xs text-gray-500 hover:text-gray-700 underline cursor-pointer">
+                                Reset
+                            </button>
+                        </template>
+                    </div>
+                    <input type="date" x-model="assignDate"
+                        class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500" />
+                    <p class="text-[11px] text-gray-400 mt-1">Jika diisi, akan mengisi kolom <code>created_at</code> pada tagihan (bill). Kosongkan untuk tanggal hari ini.</p>
+                </div>
+
+                <!-- Checklist Biaya Penyesuaian -->
+                <div class="pt-1">
+                    <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" x-model="useAdjustmentOnAssign"
+                            class="rounded text-green-600 focus:ring-green-500 cursor-pointer" />
+                        <span class="text-sm font-medium text-gray-700">Tambahkan Biaya Penyesuaian</span>
+                    </label>
+                </div>
+
+                <!-- Form Biaya Penyesuaian (Muncul jika checklist aktif) -->
+                <div x-show="useAdjustmentOnAssign" x-transition
+                    class="border border-amber-200 bg-amber-50/40 rounded-xl p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-gray-800 uppercase tracking-wide">Daftar Biaya Penyesuaian</span>
+                        <button type="button" @click="addAssignAdjustmentRow()"
+                            class="text-xs font-semibold text-green-700 hover:text-green-800 cursor-pointer">
+                            + Tambah Baris
+                        </button>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        <template x-for="(adj, idx) in assignAdjustments" :key="idx">
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-start bg-white border border-gray-200 rounded-lg p-2.5">
+                                <div class="sm:col-span-6">
+                                    <label class="block text-[11px] font-medium text-gray-600 mb-1">Catatan (Note)</label>
+                                    <input type="text" x-model="adj.note" :required="useAdjustmentOnAssign" maxlength="255"
+                                        placeholder="Contoh: Potongan / Denda"
+                                        class="w-full border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-green-500" />
+                                </div>
+                                <div class="sm:col-span-4">
+                                    <label class="block text-[11px] font-medium text-gray-600 mb-1">Nominal (+/-)</label>
+                                    <input type="number" step="any" x-model="adj.nominal" :required="useAdjustmentOnAssign"
+                                        placeholder="-50000 / 25000"
+                                        class="w-full border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-green-500" />
+                                </div>
+                                <div class="sm:col-span-2 flex sm:justify-end sm:pt-5">
+                                    <button type="button" @click="removeAssignAdjustmentRow(idx)"
+                                        :disabled="assignAdjustments.length <= 1"
+                                        class="px-2 py-1.5 text-[11px] font-medium text-red-600 hover:text-red-700 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer">
+                                        Hapus
+                                    </button>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+
+                    <p class="text-[11px] text-gray-500">Gunakan tanda minus (-) untuk pengurangan atau angka positif untuk penambahan.</p>
+
+                    <div class="grid grid-cols-3 gap-2 bg-white border border-gray-200 rounded-lg p-2.5 text-xs">
+                        <div>
+                            <span class="text-gray-400 block text-[11px]">Nominal Awal</span>
+                            <span class="font-semibold text-gray-800" x-text="formatCurrency(getSelectedPaymentNominal())"></span>
+                        </div>
+                        <div>
+                            <span class="text-gray-400 block text-[11px]">Penyesuaian</span>
+                            <span class="font-semibold"
+                                :class="getAssignAdjustmentTotal() < 0 ? 'text-blue-600' : (getAssignAdjustmentTotal() > 0 ? 'text-rose-600' : 'text-gray-700')"
+                                x-text="formatSignedCurrency(getAssignAdjustmentTotal())"></span>
+                        </div>
+                        <div>
+                            <span class="text-gray-400 block text-[11px]">Estimasi Total</span>
+                            <span class="font-bold text-green-700"
+                                x-text="formatCurrency(Math.max(0, getSelectedPaymentNominal() + getAssignAdjustmentTotal()))"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" @click="closeAssignModal()"
+                        class="px-4 py-2 text-sm bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition cursor-pointer" :disabled="isLoading">
                         Batal
                     </button>
 
-                    <button type="submit" class="px-4 py-2 text-sm bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:opacity-50 transition"
+                    <button type="submit" class="px-4 py-2 text-sm bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:opacity-50 transition cursor-pointer"
                         :disabled="isLoading || !selectedClass">
                         <span x-show="!isLoading">Simpan</span>
                         <span x-show="isLoading">Memproses...</span>

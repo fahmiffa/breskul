@@ -1010,6 +1010,9 @@ export function verificationPayment(defaultMonth = "", defaultYear = "") {
         isLoading: false,
         selectedItems: [],
         selectedClass: "",
+        assignDate: "",
+        useAdjustmentOnAssign: false,
+        assignAdjustments: [{ note: "", nominal: "" }],
         showTambahKelas: false,
         showAdjustmentModal: false,
         adjustmentLoading: false,
@@ -1152,7 +1155,60 @@ export function verificationPayment(defaultMonth = "", defaultYear = "") {
             }
         },
 
+        openAssignModal() {
+            this.assignDate = "";
+            this.useAdjustmentOnAssign = false;
+            this.assignAdjustments = [{ note: "", nominal: "" }];
+            this.showTambahKelas = true;
+        },
+
+        closeAssignModal() {
+            this.showTambahKelas = false;
+        },
+
+        addAssignAdjustmentRow() {
+            this.assignAdjustments.push({ note: "", nominal: "" });
+        },
+
+        removeAssignAdjustmentRow(index) {
+            if (this.assignAdjustments.length > 1) {
+                this.assignAdjustments.splice(index, 1);
+            }
+        },
+
+        getSelectedPaymentNominal() {
+            const selectEl = this.$refs?.assignPaymentSelect;
+            if (!selectEl || selectEl.selectedIndex < 0) return 0;
+            const opt = selectEl.options[selectEl.selectedIndex];
+            return Number(opt?.dataset?.nominal || 0);
+        },
+
+        getAssignAdjustmentTotal() {
+            if (!this.useAdjustmentOnAssign) return 0;
+            return this.assignAdjustments.reduce((sum, item) => {
+                const n = Number(item.nominal);
+                return sum + (Number.isNaN(n) ? 0 : n);
+            }, 0);
+        },
+
         async assignPay() {
+            let cleanedAdjustments = [];
+            if (this.useAdjustmentOnAssign) {
+                for (const item of this.assignAdjustments) {
+                    const note = (item.note || "").trim();
+                    const nominal = Number(item.nominal);
+                    if (!note) {
+                        Swal.fire({ title: "Validasi", text: "Semua catatan biaya penyesuaian wajib diisi.", icon: "warning" });
+                        return;
+                    }
+                    if (item.nominal === "" || Number.isNaN(nominal) || nominal === 0) {
+                        Swal.fire({ title: "Validasi", text: "Semua nominal biaya penyesuaian harus berupa angka dan tidak boleh 0.", icon: "warning" });
+                        return;
+                    }
+                    cleanedAdjustments.push({ note, nominal });
+                }
+            }
+
             this.isLoading = true;
             this.message = "";
             this.error = "";
@@ -1170,6 +1226,9 @@ export function verificationPayment(defaultMonth = "", defaultYear = "") {
                     body: JSON.stringify({
                         student_ids: this.selectedItems,
                         class_id: this.selectedClass,
+                        tanggal: this.assignDate ? this.assignDate : null,
+                        use_adjustment: this.useAdjustmentOnAssign,
+                        adjustments: this.useAdjustmentOnAssign ? cleanedAdjustments : [],
                     }),
                 });
 
@@ -1179,6 +1238,9 @@ export function verificationPayment(defaultMonth = "", defaultYear = "") {
                 this.message = data.message || "Pembayaran berhasil ditambahkan.";
                 this.selectedItems = [];
                 this.selectedClass = "";
+                this.assignDate = "";
+                this.useAdjustmentOnAssign = false;
+                this.assignAdjustments = [{ note: "", nominal: "" }];
 
                 await Swal.fire({
                     title: "Berhasil!",
