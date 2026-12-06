@@ -33,7 +33,7 @@ class ProcessAutoPayBills implements ShouldQueue
     {
         // Ambil semua tagihan yang belum lunas (status = 0) yang memiliki pembayaran dengan konfigurasi jatuh tempo
         // Gunakan chunk untuk memproses data dalam batch
-        Bill::with(['payment', 'head.murid.saldo', 'head.murid.users'])
+        Bill::with(['payment', 'adjustments', 'head.murid.saldo', 'head.murid.users'])
             ->where('status', 0)
             ->whereHas('payment', function ($query) {
                 $query->whereNotNull('jatuh_tempo');
@@ -89,7 +89,7 @@ class ProcessAutoPayBills implements ShouldQueue
                             continue;
                         }
 
-                        $nominalTagihan = (float) $payment->nominal;
+                        $nominalTagihan = $bill->total_nominal;
                         
                         // Periksa apakah saldo cukup untuk membayar tagihan
                         if ((float) $saldo->nominal >= $nominalTagihan) {

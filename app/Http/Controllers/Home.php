@@ -48,11 +48,11 @@ class Home extends Controller
         try {
 
             $kode       = 'trxb-' . date("YmdHis");
-            $order      = Bill::where('id', $request->id)->first();
+            $order      = Bill::with(['payment', 'adjustments'])->where('id', $request->id)->first();
             $order->mid = $kode;
             $order->save();
 
-            $total = $order->payment->nominal;
+            $total = (int) round($order->total_nominal);
             $name  = $order->head->murid->name;
             $email = $order->head->murid->users->email ? $order->head->murid->users->email : "qlabcode@mail.com";
             $hp    = $order->head->murid->users->nomor ? $order->head->murid->users->nomor : "085640431181";
@@ -542,7 +542,7 @@ class Home extends Controller
                     $q->where('app', $isApp);
                 });
             })
-            ->with('payment')
+            ->with(['payment', 'adjustments'])
             ->get()
             ->groupBy(function ($item) {
                 return $item->updated_at->format('n');
@@ -551,7 +551,7 @@ class Home extends Controller
         $paymentData = [];
         for ($i = 1; $i <= 12; $i++) {
             $paymentData[] = $bills->has($i) ? $bills[$i]->sum(function ($b) {
-                return $b->payment->nominal ?? 0;
+                return $b->total_nominal;
             }) : 0;
         }
 
@@ -563,7 +563,7 @@ class Home extends Controller
                     $q->where('app', $isApp);
                 });
             })
-            ->with('payment')
+            ->with(['payment', 'adjustments'])
             ->get()
             ->groupBy(function ($item) {
                 return $item->created_at->format('n');
@@ -572,7 +572,7 @@ class Home extends Controller
         $unpaidPaymentData = [];
         for ($i = 1; $i <= 12; $i++) {
             $unpaidPaymentData[] = $unpaidBills->has($i) ? $unpaidBills[$i]->sum(function ($b) {
-                return $b->payment->nominal ?? 0;
+                return $b->total_nominal;
             }) : 0;
         }
 
@@ -745,7 +745,7 @@ class Home extends Controller
                                       ->whereMonth('created_at', $parts[1]);
                         }
                     }
-                    $billQuery->with('payment')->latest();
+                    $billQuery->with(['payment', 'adjustments'])->latest();
                 }
             ]);
 
@@ -755,12 +755,20 @@ class Home extends Controller
 
             $items = $paginated->getCollection()->map(function ($q) {
                 $bills = collect($q->reg->bill ?? [])->map(function ($bill) {
+                    $baseNominal = (float) ($bill->payment->nominal ?? 0);
+                    $adjustmentTotal = (float) $bill->adjustments->sum('nominal');
+                    $totalNominal = max(0, $baseNominal + $adjustmentTotal);
+
                     return [
-                        'bill'    => $bill->id ?? null,
-                        'status'  => $bill->state ?? ($bill->status == 1 ? 'Lunas' : 'Tagihan'),
-                        'via'     => $bill->via ?? null,
-                        'name'    => $bill->payment->name ?? null,
-                        'nominal' => isset($bill->payment->nominal) ? number_format($bill->payment->nominal, 0, ',', '.') : null,
+                        'bill'                     => $bill->id ?? null,
+                        'status'                   => $bill->state ?? ($bill->status == 1 ? 'Lunas' : 'Tagihan'),
+                        'via'                      => $bill->via ?? null,
+                        'name'                     => $bill->payment->name ?? null,
+                        'nominal'                  => isset($bill->payment->nominal) ? number_format($totalNominal, 0, ',', '.') : null,
+                        'base_nominal'             => isset($bill->payment->nominal) ? number_format($baseNominal, 0, ',', '.') : null,
+                        'adjustment_total'         => $adjustmentTotal,
+                        'adjustment_total_display' => ($adjustmentTotal > 0 ? '+' : ($adjustmentTotal < 0 ? '-' : '')) . 'Rp ' . number_format(abs($adjustmentTotal), 0, ',', '.'),
+                        'adjustment_count'         => $bill->adjustments->count(),
                     ];
                 });
 
@@ -873,7 +881,7 @@ class Home extends Controller
         try {
             DB::beginTransaction();
 
-            $bill = Bill::find($request->id);
+            $bill = Bill::with(['payment', 'adjustments', 'head.murid.users'])->find($request->id);
 
             if ($bill->status == 1) {
                 return response()->json([
@@ -890,7 +898,7 @@ class Home extends Controller
             
             \App\Models\Kas::create([
                 'tipe'       => 'pemasukan',
-                'nominal'    => $bill->payment->nominal ?? 0,
+                'nominal'    => $bill->total_nominal,
                 'keterangan' => 'Verifikasi pembayaran tagihan: ' . ($bill->payment->name ?? 'Tagihan') . ' (Siswa: ' . $studentName . ')',
                 'kategori'   => 'Pembayaran Manual',
                 'tanggal'    => now()->toDateString(),

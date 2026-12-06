@@ -48,6 +48,19 @@ Route::prefix('dashboard')->middleware(['auth', 'app.context'])->name('dashboard
         Route::get('/pembayaran', [Home::class, 'pembayaran'])->name('pay');
         Route::post('/pembayaran', [Home::class, 'assignPay']);
         Route::post('/pembayaran/verifikasi', [Home::class, 'manualVerify'])->name('pay.verify');
+
+        Route::get('/pembayaran/{bill}/adjustments', [App\Http\Controllers\AdjustmentController::class, 'index'])
+            ->whereNumber('bill')
+            ->name('pay.adjustments.index');
+        Route::post('/pembayaran/{bill}/adjustments', [App\Http\Controllers\AdjustmentController::class, 'store'])
+            ->whereNumber('bill')
+            ->name('pay.adjustments.store');
+        Route::put('/pembayaran/adjustments/{adjustment}', [App\Http\Controllers\AdjustmentController::class, 'update'])
+            ->whereNumber('adjustment')
+            ->name('pay.adjustments.update');
+        Route::delete('/pembayaran/adjustments/{adjustment}', [App\Http\Controllers\AdjustmentController::class, 'destroy'])
+            ->whereNumber('adjustment')
+            ->name('pay.adjustments.destroy');
     });
 
     // === Saldo (dengan permission) ===

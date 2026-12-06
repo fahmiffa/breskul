@@ -1009,6 +1009,26 @@ export function verificationPayment(defaultMonth = "") {
         selectedItems: [],
         selectedClass: "",
         showTambahKelas: false,
+        showAdjustmentModal: false,
+        adjustmentLoading: false,
+        adjustmentSaving: false,
+        activeBillId: null,
+        activeBillInfo: {
+            id: null,
+            status: 0,
+            state: "",
+            payment_name: "",
+            student_name: "",
+            base_nominal: 0,
+            adjustment_total: 0,
+            total_nominal: 0,
+        },
+        adjustments: [],
+        adjustmentForm: {
+            id: null,
+            note: "",
+            nominal: "",
+        },
         message: "",
         error: "",
         searchTimer: null,
@@ -1228,6 +1248,187 @@ export function verificationPayment(defaultMonth = "") {
                 Swal.fire({
                     title: "Error!",
                     text: "Terjadi kesalahan koneksi.",
+                    icon: "error",
+                    confirmButtonColor: "#ef4444",
+                });
+            }
+        },
+
+        formatCurrency(value) {
+            const num = Number(value || 0);
+            return "Rp " + num.toLocaleString("id-ID");
+        },
+
+        formatSignedCurrency(value) {
+            const num = Number(value || 0);
+            const absFormatted = Math.abs(num).toLocaleString("id-ID");
+            if (num > 0) return "+ Rp " + absFormatted;
+            if (num < 0) return "- Rp " + absFormatted;
+            return "Rp 0";
+        },
+
+        resetAdjustmentForm() {
+            this.adjustmentForm = { id: null, note: "", nominal: "" };
+        },
+
+        async openAdjustmentModal(billItem) {
+            this.activeBillId = billItem.bill;
+            this.resetAdjustmentForm();
+            this.adjustments = [];
+            this.activeBillInfo = {
+                id: billItem.bill,
+                status: billItem.status === "Lunas" ? 1 : 0,
+                state: billItem.status || "",
+                payment_name: billItem.name || "-",
+                student_name: "-",
+                base_nominal: 0,
+                adjustment_total: Number(billItem.adjustment_total || 0),
+                total_nominal: 0,
+            };
+            this.showAdjustmentModal = true;
+            await this.loadAdjustments(billItem.bill);
+        },
+
+        closeAdjustmentModal() {
+            this.showAdjustmentModal = false;
+            this.resetAdjustmentForm();
+        },
+
+        async loadAdjustments(billId) {
+            this.adjustmentLoading = true;
+            try {
+                const res = await fetch(`/dashboard/pembayaran/${billId}/adjustments`, {
+                    headers: {
+                        "Accept": "application/json",
+                        "X-Requested-With": "XMLHttpRequest",
+                    },
+                });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.message || "Gagal memuat biaya penyesuaian.");
+
+                this.activeBillInfo = json.bill || this.activeBillInfo;
+                this.adjustments = json.data || [];
+            } catch (err) {
+                Swal.fire({
+                    title: "Gagal!",
+                    text: err.message || "Gagal memuat biaya penyesuaian.",
+                    icon: "error",
+                    confirmButtonColor: "#ef4444",
+                });
+            } finally {
+                this.adjustmentLoading = false;
+            }
+        },
+
+        editAdjustment(item) {
+            this.adjustmentForm = {
+                id: item.id,
+                note: item.note || "",
+                nominal: String(Number(item.nominal)),
+            };
+        },
+
+        async saveAdjustment() {
+            const nominalNum = Number(this.adjustmentForm.nominal);
+            if (!this.adjustmentForm.note || !this.adjustmentForm.note.trim()) {
+                Swal.fire({ title: "Validasi", text: "Catatan penyesuaian wajib diisi.", icon: "warning" });
+                return;
+            }
+            if (this.adjustmentForm.nominal === "" || Number.isNaN(nominalNum) || nominalNum === 0) {
+                Swal.fire({ title: "Validasi", text: "Nominal penyesuaian harus berupa angka dan tidak boleh 0.", icon: "warning" });
+                return;
+            }
+
+            this.adjustmentSaving = true;
+            const token = document.querySelector('meta[name="csrf-token"]').getAttribute("content");
+            const isEdit = Boolean(this.adjustmentForm.id);
+            const url = isEdit
+                ? `/dashboard/pembayaran/adjustments/${this.adjustmentForm.id}`
+                : `/dashboard/pembayaran/${this.activeBillId}/adjustments`;
+
+            try {
+                const res = await fetch(url, {
+                    method: isEdit ? "PUT" : "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRF-TOKEN": token,
+                        "Accept": "application/json",
+                    },
+                    body: JSON.stringify({
+                        note: this.adjustmentForm.note.trim(),
+                        nominal: nominalNum,
+                    }),
+                });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.message || "Gagal menyimpan biaya penyesuaian.");
+
+                this.activeBillInfo = json.bill || this.activeBillInfo;
+                this.adjustments = json.data || [];
+                this.resetAdjustmentForm();
+                this.fetchData();
+
+                Swal.fire({
+                    title: "Berhasil!",
+                    text: json.message || "Biaya penyesuaian berhasil disimpan.",
+                    icon: "success",
+                    confirmButtonColor: "#22c55e",
+                });
+            } catch (err) {
+                Swal.fire({
+                    title: "Gagal!",
+                    text: err.message || "Gagal menyimpan biaya penyesuaian.",
+                    icon: "error",
+                    confirmButtonColor: "#ef4444",
+                });
+            } finally {
+                this.adjustmentSaving = false;
+            }
+        },
+
+        async deleteAdjustment(item) {
+            const confirmResult = await Swal.fire({
+                title: "Hapus Biaya Penyesuaian?",
+                text: `Hapus penyesuaian "${item.note}" (${this.formatSignedCurrency(item.nominal)})?`,
+                icon: "warning",
+                showCancelButton: true,
+                confirmButtonColor: "#ef4444",
+                cancelButtonColor: "#6b7280",
+                confirmButtonText: "Ya, Hapus!",
+                cancelButtonText: "Batal",
+                reverseButtons: true,
+            });
+
+            if (!confirmResult.isConfirmed) return;
+
+            const token = document.querySelector('meta[name="csrf-token"]').getAttribute("content");
+            try {
+                const res = await fetch(`/dashboard/pembayaran/adjustments/${item.id}`, {
+                    method: "DELETE",
+                    headers: {
+                        "X-CSRF-TOKEN": token,
+                        "Accept": "application/json",
+                    },
+                });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.message || "Gagal menghapus biaya penyesuaian.");
+
+                if (this.adjustmentForm.id === item.id) {
+                    this.resetAdjustmentForm();
+                }
+                this.activeBillInfo = json.bill || this.activeBillInfo;
+                this.adjustments = json.data || [];
+                this.fetchData();
+
+                Swal.fire({
+                    title: "Berhasil!",
+                    text: json.message || "Biaya penyesuaian berhasil dihapus.",
+                    icon: "success",
+                    confirmButtonColor: "#22c55e",
+                });
+            } catch (err) {
+                Swal.fire({
+                    title: "Gagal!",
+                    text: err.message || "Gagal menghapus biaya penyesuaian.",
                     icon: "error",
                     confirmButtonColor: "#ef4444",
                 });

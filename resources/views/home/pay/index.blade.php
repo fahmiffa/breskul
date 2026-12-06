@@ -114,14 +114,32 @@
                                 <template x-for="(val, bIndex) in (row.bill || [])" :key="bIndex">
                                     <div class="flex flex-wrap items-center gap-2 bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-lg">
                                         <span class="text-xs font-semibold text-gray-800" x-text="val.name"></span>
-                                        <span class="text-xs text-gray-600" x-text="'Rp ' + (val.nominal || '0')"></span>
+                                        <span class="text-xs font-medium text-gray-700" x-text="'Rp ' + (val.nominal || '0')"></span>
+                                        <template x-if="val.adjustment_count > 0">
+                                            <span class="text-[10px] font-medium px-1.5 py-0.5 rounded"
+                                                :class="val.adjustment_total < 0 ? 'bg-blue-100 text-blue-700' : (val.adjustment_total > 0 ? 'bg-rose-100 text-rose-700' : 'bg-gray-100 text-gray-600')"
+                                                x-text="'Penyesuaian: ' + val.adjustment_total_display"
+                                                :title="'Tagihan awal: Rp ' + (val.base_nominal || '0')"></span>
+                                        </template>
                                         <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded"
                                             :class="val.status === 'Lunas' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'"
                                             x-text="val.status"></span>
                                         <template x-if="val.status === 'Tagihan'">
-                                            <button @click="verifyBill(val.bill)"
-                                                class="bg-green-600 hover:bg-green-700 text-white text-[10px] font-medium px-2 py-0.5 rounded shadow-sm cursor-pointer transition">
-                                                Verifikasi
+                                            <div class="flex items-center gap-1.5">
+                                                <button @click="verifyBill(val.bill)"
+                                                    class="bg-green-600 hover:bg-green-700 text-white text-[10px] font-medium px-2 py-0.5 rounded shadow-sm cursor-pointer transition">
+                                                    Verifikasi
+                                                </button>
+                                                <button @click="openAdjustmentModal(val)"
+                                                    class="bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-medium px-2 py-0.5 rounded shadow-sm cursor-pointer transition">
+                                                    Biaya Penyesuaian
+                                                </button>
+                                            </div>
+                                        </template>
+                                        <template x-if="val.status !== 'Tagihan' && val.adjustment_count > 0">
+                                            <button @click="openAdjustmentModal(val)"
+                                                class="bg-gray-500 hover:bg-gray-600 text-white text-[10px] font-medium px-2 py-0.5 rounded shadow-sm cursor-pointer transition">
+                                                Biaya Penyesuaian
                                             </button>
                                         </template>
                                     </div>
@@ -195,6 +213,152 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Modal CRUD Biaya Penyesuaian -->
+    <div x-show="showAdjustmentModal" x-cloak class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+        x-transition>
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden"
+            @click.away="closeAdjustmentModal()">
+            <!-- Header -->
+            <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+                <div>
+                    <h2 class="text-lg font-semibold text-gray-800">Biaya Penyesuaian Tagihan</h2>
+                    <p class="text-xs text-gray-500 mt-0.5">
+                        <span class="font-medium text-gray-700" x-text="activeBillInfo.student_name"></span>
+                        &middot;
+                        <span x-text="activeBillInfo.payment_name"></span>
+                    </p>
+                </div>
+                <button type="button" @click="closeAdjustmentModal()"
+                    class="text-gray-400 hover:text-gray-600 text-xl leading-none cursor-pointer">&times;</button>
+            </div>
+
+            <!-- Body -->
+            <div class="p-6 overflow-y-auto space-y-5">
+                <!-- Ringkasan Tagihan -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-gray-50 border border-gray-200 rounded-xl p-3.5 text-xs">
+                    <div>
+                        <span class="text-gray-500 block">Nominal Awal</span>
+                        <span class="text-sm font-semibold text-gray-800" x-text="formatCurrency(activeBillInfo.base_nominal)"></span>
+                    </div>
+                    <div>
+                        <span class="text-gray-500 block">Total Penyesuaian</span>
+                        <span class="text-sm font-semibold"
+                            :class="activeBillInfo.adjustment_total < 0 ? 'text-blue-600' : (activeBillInfo.adjustment_total > 0 ? 'text-rose-600' : 'text-gray-700')"
+                            x-text="formatSignedCurrency(activeBillInfo.adjustment_total)"></span>
+                    </div>
+                    <div>
+                        <span class="text-gray-500 block">Total Tagihan Akhir</span>
+                        <span class="text-sm font-bold text-green-700" x-text="formatCurrency(activeBillInfo.total_nominal)"></span>
+                    </div>
+                </div>
+
+                <!-- Notice Lunas -->
+                <template x-if="activeBillInfo.status === 1">
+                    <div class="bg-green-50 border border-green-200 text-green-700 text-xs rounded-lg px-3.5 py-2.5">
+                        Tagihan ini sudah <strong>Lunas</strong>. Daftar biaya penyesuaian hanya dapat dilihat.
+                    </div>
+                </template>
+
+                <!-- Form Tambah / Edit -->
+                <template x-if="activeBillInfo.status !== 1">
+                    <form @submit.prevent="saveAdjustment()" class="border border-gray-200 rounded-xl p-4 space-y-3 bg-white">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-semibold text-gray-800"
+                                x-text="adjustmentForm.id ? 'Edit Biaya Penyesuaian' : 'Tambah Biaya Penyesuaian'"></h3>
+                            <template x-if="adjustmentForm.id">
+                                <button type="button" @click="resetAdjustmentForm()"
+                                    class="text-xs text-gray-500 hover:text-gray-700 underline cursor-pointer">
+                                    Batal Edit
+                                </button>
+                            </template>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">Catatan (Note)</label>
+                                <input type="text" x-model="adjustmentForm.note" required maxlength="255"
+                                    placeholder="Contoh: Potongan beasiswa / Denda"
+                                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500" />
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">Nominal (+/-)</label>
+                                <input type="number" step="any" x-model="adjustmentForm.nominal" required
+                                    placeholder="Contoh: -50000 atau 25000"
+                                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500" />
+                                <p class="text-[11px] text-gray-400 mt-1">Gunakan tanda minus (-) untuk pengurangan atau angka positif untuk penambahan.</p>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end">
+                            <button type="submit" :disabled="adjustmentSaving"
+                                class="px-4 py-2 text-xs font-semibold rounded-lg text-white bg-green-600 hover:bg-green-700 disabled:opacity-50 cursor-pointer transition">
+                                <span x-show="!adjustmentSaving" x-text="adjustmentForm.id ? 'Simpan Perubahan' : '+ Tambah Penyesuaian'"></span>
+                                <span x-show="adjustmentSaving">Menyimpan...</span>
+                            </button>
+                        </div>
+                    </form>
+                </template>
+
+                <!-- Tabel Daftar Penyesuaian -->
+                <div class="border border-gray-200 rounded-xl overflow-hidden">
+                    <table class="min-w-full bg-white text-xs">
+                        <thead>
+                            <tr class="bg-gray-100 text-gray-700 text-left">
+                                <th class="px-3 py-2.5 font-semibold w-10 text-center">No</th>
+                                <th class="px-3 py-2.5 font-semibold">Catatan</th>
+                                <th class="px-3 py-2.5 font-semibold text-right">Nominal</th>
+                                <th class="px-3 py-2.5 font-semibold text-center w-32" x-show="activeBillInfo.status !== 1">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            <template x-if="adjustmentLoading">
+                                <tr>
+                                    <td colspan="4" class="text-center py-6 text-gray-400">Memuat data penyesuaian...</td>
+                                </tr>
+                            </template>
+                            <template x-if="!adjustmentLoading && adjustments.length === 0">
+                                <tr>
+                                    <td colspan="4" class="text-center py-6 text-gray-400 italic">Belum ada biaya penyesuaian.</td>
+                                </tr>
+                            </template>
+                            <template x-if="!adjustmentLoading && adjustments.length > 0">
+                                <template x-for="(item, idx) in adjustments" :key="item.id">
+                                    <tr class="hover:bg-gray-50">
+                                        <td class="px-3 py-2.5 text-center text-gray-500" x-text="idx + 1"></td>
+                                        <td class="px-3 py-2.5 text-gray-800" x-text="item.note"></td>
+                                        <td class="px-3 py-2.5 text-right font-semibold"
+                                            :class="Number(item.nominal) < 0 ? 'text-blue-600' : 'text-rose-600'"
+                                            x-text="formatSignedCurrency(item.nominal)"></td>
+                                        <td class="px-3 py-2.5 text-center" x-show="activeBillInfo.status !== 1">
+                                            <div class="flex items-center justify-center gap-1.5">
+                                                <button type="button" @click="editAdjustment(item)"
+                                                    class="bg-blue-500 hover:bg-blue-600 text-white text-[10px] font-medium px-2 py-1 rounded cursor-pointer transition">
+                                                    Edit
+                                                </button>
+                                                <button type="button" @click="deleteAdjustment(item)"
+                                                    class="bg-red-500 hover:bg-red-600 text-white text-[10px] font-medium px-2 py-1 rounded cursor-pointer transition">
+                                                    Hapus
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="px-6 py-3 border-t border-gray-200 flex justify-end bg-gray-50">
+                <button type="button" @click="closeAdjustmentModal()"
+                    class="px-4 py-2 text-xs font-semibold bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 cursor-pointer transition">
+                    Tutup
+                </button>
+            </div>
         </div>
     </div>
 

@@ -261,17 +261,23 @@ class ApiController extends Controller
             $q->where('user', $id);
         })
             ->where('status', 1)
-            ->with('bill.payment')
+            ->with(['bill.payment', 'bill.adjustments'])
             ->latest()
             ->get()
             ->map(function ($head) {
                 return $bills = $head->bill->map(function ($bill) {
+                    $baseNominal = (float) ($bill->payment->nominal ?? 0);
+                    $adjustmentTotal = (float) $bill->adjustments->sum('nominal');
+                    $totalNominal = max(0, $baseNominal + $adjustmentTotal);
+
                     return [
-                        'bill'    => $bill->id ?? null,
-                        'status'  => $bill->status ?? null,
-                        'via'     => $bill->via ?? null,
-                        'name'    => $bill->payment->name ?? null,
-                        'nominal' => number_format($bill->payment->nominal, 0, ',', '.') ?? null,
+                        'bill'             => $bill->id ?? null,
+                        'status'           => $bill->status ?? null,
+                        'via'              => $bill->via ?? null,
+                        'name'             => $bill->payment->name ?? null,
+                        'nominal'          => isset($bill->payment->nominal) ? number_format($totalNominal, 0, ',', '.') : null,
+                        'base_nominal'     => isset($bill->payment->nominal) ? number_format($baseNominal, 0, ',', '.') : null,
+                        'adjustment_total' => $adjustmentTotal,
                     ];
                 });
             });
@@ -2141,7 +2147,7 @@ class ApiController extends Controller
         }
 
         try {
-            $bill = Bill::with('payment')->find($request->bill_id);
+            $bill = Bill::with(['payment', 'adjustments'])->find($request->bill_id);
 
             // Cek jika status sudah dibayar
             if ($bill->status == 1) {
@@ -2159,7 +2165,7 @@ class ApiController extends Controller
                     // Reuse Existing
                     $qrisString = $bill->qris_data;
                     $uniqueCode = $bill->unique_code;
-                    $nominal = $bill->payment->nominal;
+                    $nominal = $bill->total_nominal;
                     $totalAmount = $nominal + intval($uniqueCode);
                     // Generate Image URL (or store it, but dynamic is fine)
                     $qrImageUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=' . urlencode($qrisString);
@@ -2184,7 +2190,7 @@ class ApiController extends Controller
             $service = new BillingCodeService();
             $uniqueCode = $service->generateUniqueCode($bill->id);
 
-            $nominal = $bill->payment->nominal;
+            $nominal = $bill->total_nominal;
             $totalAmount = $nominal + intval($uniqueCode);
 
             // Generate QRIS String
@@ -2237,7 +2243,7 @@ class ApiController extends Controller
 
         try {
             // Load relasi sampai ke User
-            $bill = Bill::with(['head.murid.users', 'payment'])->find($request->bill_id);
+            $bill = Bill::with(['head.murid.users', 'payment', 'adjustments'])->find($request->bill_id);
 
             if ($bill->status == 1) {
                 return response()->json(['message' => 'Tagihan sudah lunas sebelumnya.'], 200);
@@ -2254,7 +2260,7 @@ class ApiController extends Controller
                 // Topic convention: user_{id}
                 $topic = 'user_' . $user->id;
                 $title = 'Pembayaran Berhasil';
-                $nominal = number_format($bill->payment->nominal ?? 0, 0, ',', '.');
+                $nominal = number_format($bill->total_nominal, 0, ',', '.');
                 $body = "Pembayaran " . $bill->payment->name . " sebesar Rp " . $nominal . " telah lunas.";
 
                 $message = [
