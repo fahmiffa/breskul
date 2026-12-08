@@ -135,7 +135,8 @@
                                     x-text="row.employee_id ? 'Karyawan' : 'Murid'">
                                 </span>
                                 <template x-if="row.employee_id && row.jabatan">
-                                    <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 text-gray-700 border border-gray-200"
+                                    <span
+                                        class="px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap leading-none bg-gray-100 text-gray-700 border border-gray-200"
                                         x-text="row.jabatan">
                                     </span>
                                 </template>
