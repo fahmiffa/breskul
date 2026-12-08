@@ -7,7 +7,13 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/informasi/{id}', function ($id) {
-    return $id;
+    $decoded = base64_decode($id, true);
+
+    if ($decoded === false || base64_encode($decoded) !== $id) {
+        abort(404);
+    }
+
+    return $decoded;
 });
 
 Route::get('/kebijakan-privasi', function () {
