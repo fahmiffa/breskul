@@ -13,8 +13,7 @@
          ...absensiTable({{ json_encode($items) }}, '{{ $type ?? '' }}'),
          exportModalOpen: false,
          exportType: '{{ $type === 'murid' ? 'murid' : 'karyawan' }}',
-         exportMonth: '{{ !empty($start) ? substr($start, 0, 7) : date('Y-m') }}',
-         exportJabatanId: ''
+         exportMonth: '{{ !empty($start) ? substr($start, 0, 7) : date('Y-m') }}'
      }">
 
     <form action="{{ route('dashboard.absensi') }}" method="GET" class="mb-5 flex flex-wrap items-end gap-3 sm:gap-4 p-3.5 sm:p-4 bg-gray-50 rounded-xl border border-gray-100">
@@ -590,7 +589,7 @@
                 {{-- Filter Jabatan (Khusus Karyawan) --}}
                 <div class="flex flex-col gap-1.5" x-show="exportType === 'karyawan'" x-transition>
                     <label class="text-xs font-bold text-gray-700 uppercase tracking-wider">Filter Jabatan</label>
-                    <select name="jabatan_id" x-model="exportJabatanId" :disabled="exportType !== 'karyawan'"
+                    <select name="jabatan_id"
                             class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-green-500 focus:ring-1 focus:ring-green-500 shadow-sm bg-white cursor-pointer">
                         <option value="">Semua Jabatan</option>
                         <option value="none">Tanpa Jabatan</option>

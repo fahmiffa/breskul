@@ -2,8 +2,10 @@
 
 namespace App\Exports;
 
+use App\Models\Jabatan;
 use App\Models\Present;
 use Carbon\Carbon;
+use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
@@ -238,7 +240,16 @@ class AbsensiExport
         }
 
         $writer = new Xlsx($spreadsheet);
-        $fileName = "absensi_{$this->type}_{$this->month}.xlsx";
+        $jabatanSuffix = '';
+        if ($this->type === 'karyawan' && $this->jabatanId) {
+            if ($this->jabatanId === 'none') {
+                $jabatanSuffix = '_tanpa-jabatan';
+            } else {
+                $jabatanName = Jabatan::where('id', $this->jabatanId)->value('name');
+                $jabatanSuffix = $jabatanName ? '_' . Str::slug($jabatanName) : "_jabatan-{$this->jabatanId}";
+            }
+        }
+        $fileName = "absensi_{$this->type}{$jabatanSuffix}_{$this->month}.xlsx";
 
         return response()->streamDownload(function () use ($writer) {
             $writer->save('php://output');
