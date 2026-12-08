@@ -168,15 +168,16 @@ class Home extends Controller
             if ($pulangRecord) {
                 $pulangCarbon = Carbon::parse($pulangRecord->waktu)->locale('id');
                 $pulangData = [
-                    'id'        => $pulangRecord->id,
-                    'time'      => $pulangCarbon->format('H:i:s'),
-                    'full_time' => $pulangCarbon->translatedFormat('l, d F Y H:i:s'),
-                    'img'       => $pulangRecord->img,
+                    'id'          => $pulangRecord->id,
+                    'time'        => $pulangCarbon->format('H:i:s'),
+                    'full_time'   => $pulangCarbon->translatedFormat('l, d F Y H:i:s'),
+                    'img'         => $pulangRecord->img,
+                    'early_leave' => $pulangRecord->early_leave,
                 ];
             }
 
             $searchTime = trim(($masukData ? $masukData['time'] . ' ' . $masukData['full_time'] : '') . ' ' . ($pulangData ? $pulangData['time'] . ' ' . $pulangData['full_time'] : '') . ' ' . $dateCarbon->translatedFormat('d F Y'));
-            $searchStatus = ($masukData ? 'masuk ' : '') . ($pulangData ? 'pulang' : '');
+            $searchStatus = trim(($masukData ? 'masuk ' : '') . ($pulangData ? 'pulang' : '') . (!empty($pulangData['early_leave']) ? ' pulang lebih awal' : ''));
 
             return [
                 'id'          => $first->id,

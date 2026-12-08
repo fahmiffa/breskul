@@ -197,6 +197,11 @@
                                     </template>
                                     <div class="flex flex-col">
                                         <span class="font-bold text-gray-800 text-xs sm:text-sm" x-text="row.pulang.time"></span>
+                                        <template x-if="row.pulang.early_leave">
+                                            <span class="mt-0.5 inline-block w-fit px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-200"
+                                                x-text="row.pulang.early_leave">
+                                            </span>
+                                        </template>
                                     </div>
                                 </div>
                             </template>
@@ -366,6 +371,15 @@
                         <template x-if="!row.pulang">
                             <div class="w-full aspect-4/3 rounded-xl bg-gray-100/60 border border-dashed border-gray-200 flex flex-col items-center justify-center text-gray-400 gap-1">
                                 <span class="text-xs text-gray-400 italic">Belum Pulang</span>
+                            </div>
+                        </template>
+
+                        <!-- Badge Pulang Lebih Awal -->
+                        <template x-if="row.pulang && row.pulang.early_leave">
+                            <div class="mt-0.5">
+                                <span class="inline-block w-full text-center px-1.5 py-0.5 rounded-lg text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-200"
+                                    x-text="row.pulang.early_leave">
+                                </span>
                             </div>
                         </template>
                     </div>
