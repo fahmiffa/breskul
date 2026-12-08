@@ -16,12 +16,14 @@ class AbsensiExport
     protected string $type;
     protected string $month;
     protected ?int $appId;
+    protected ?string $jabatanId;
 
-    public function __construct(string $type = 'karyawan', ?string $month = null, ?int $appId = null)
+    public function __construct(string $type = 'karyawan', ?string $month = null, ?int $appId = null, ?string $jabatanId = null)
     {
         $this->type = in_array(strtolower($type ?? ''), ['murid', 'karyawan']) ? strtolower($type) : 'karyawan';
         $this->month = $month ?: date('Y-m');
         $this->appId = $appId;
+        $this->jabatanId = $jabatanId ?: null;
     }
 
     /**
@@ -47,7 +49,16 @@ class AbsensiExport
             ->when($this->type === 'murid', function ($query) {
                 $query->whereNotNull('student_id')->with('murid');
             }, function ($query) {
-                $query->whereNotNull('employee_id')->with('employee.jabatan');
+                $query->whereNotNull('employee_id')->with('employee.jabatan')
+                    ->when($this->jabatanId, function ($q) {
+                        $q->whereHas('employee', function ($empQuery) {
+                            if ($this->jabatanId === 'none') {
+                                $empQuery->whereNull('jabatan_id');
+                            } else {
+                                $empQuery->where('jabatan_id', $this->jabatanId);
+                            }
+                        });
+                    });
             })
             ->orderBy('waktu', 'asc')
             ->get();

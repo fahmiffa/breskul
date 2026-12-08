@@ -105,6 +105,12 @@ class Home extends Controller
         $role = auth()->user()->role;
         $app = auth()->user()->role == 1 ? auth()->user()->app->id : auth()->user()->employeeData->app_id;
 
+        $jabatans = \App\Models\Jabatan::when($app, function ($query) use ($app) {
+            $query->where(function ($q) use ($app) {
+                $q->where('app_id', $app)->orWhereNull('app_id');
+            });
+        })->orderBy('name', 'asc')->get();
+
         $presents = Present::query()
             ->whereDate('waktu', '>=', $start)
             ->whereDate('waktu', '<=', $end)
@@ -183,6 +189,7 @@ class Home extends Controller
                 'id'          => $first->id,
                 'name'        => $name,
                 'tipe'        => $tipe,
+                'jabatan'     => $first->employee?->jabatan?->name,
                 'student_id'  => $first->student_id,
                 'employee_id' => $first->employee_id,
                 'date'        => $dateCarbon->translatedFormat('d M Y'),
@@ -195,7 +202,7 @@ class Home extends Controller
             ];
         })->values();
 
-        return view('home.present.index', compact('items', 'start', 'end', 'type'));
+        return view('home.present.index', compact('items', 'start', 'end', 'type', 'jabatans'));
     }
 
     public function absensiKaryawanDetail(Request $request, $id)
@@ -227,6 +234,12 @@ class Home extends Controller
         }
 
         // Ambil data absensi karyawan di bulan terpilih
+        $jabatans = \App\Models\Jabatan::when($app, function ($query) use ($app) {
+            $query->where(function ($q) use ($app) {
+                $q->where('app_id', $app)->orWhereNull('app_id');
+            });
+        })->orderBy('name', 'asc')->get();
+
         $presents = Present::query()
             ->where('employee_id', $employee->id)
             ->whereBetween('waktu', [$startOfMonth, $endOfMonth])
@@ -369,6 +382,7 @@ class Home extends Controller
     {
         $type = $request->get('type', 'karyawan');
         $month = $request->get('month');
+        $jabatanId = $request->get('jabatan_id');
 
         if (!$month && $request->has('start_date')) {
             $month = \Carbon\Carbon::parse($request->get('start_date'))->format('Y-m');
@@ -384,7 +398,7 @@ class Home extends Controller
         }
 
 
-        $export = new \App\Exports\AbsensiExport($type, $month, $appId);
+        $export = new \App\Exports\AbsensiExport($type, $month, $appId, $jabatanId);
         return $export->export();
     }
 

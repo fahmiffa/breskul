@@ -13,7 +13,8 @@
          ...absensiTable({{ json_encode($items) }}, '{{ $type ?? '' }}'),
          exportModalOpen: false,
          exportType: '{{ $type === 'murid' ? 'murid' : 'karyawan' }}',
-         exportMonth: '{{ !empty($start) ? substr($start, 0, 7) : date('Y-m') }}'
+         exportMonth: '{{ !empty($start) ? substr($start, 0, 7) : date('Y-m') }}',
+         exportJabatanId: ''
      }">
 
     <form action="{{ route('dashboard.absensi') }}" method="GET" class="mb-5 flex flex-wrap items-end gap-3 sm:gap-4 p-3.5 sm:p-4 bg-gray-50 rounded-xl border border-gray-100">
@@ -128,10 +129,17 @@
                             <div class="text-[11px] text-gray-400 font-normal mt-0.5" x-show="row.date" x-text="row.date"></div>
                         </td>
                         <td class="px-4 py-3 text-center">
-                            <span class="px-2.5 py-1 rounded-full text-xs font-semibold inline-block"
-                                :class="row.employee_id ? 'bg-purple-100 text-purple-700 border border-purple-200' : 'bg-blue-100 text-blue-700 border border-blue-200'"
-                                x-text="row.employee_id ? 'Karyawan' : 'Murid'">
-                            </span>
+                            <div class="flex flex-col items-center gap-1">
+                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold inline-block"
+                                    :class="row.employee_id ? 'bg-purple-100 text-purple-700 border border-purple-200' : 'bg-blue-100 text-blue-700 border border-blue-200'"
+                                    x-text="row.employee_id ? 'Karyawan' : 'Murid'">
+                                </span>
+                                <template x-if="row.employee_id && row.jabatan">
+                                    <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 text-gray-700 border border-gray-200"
+                                        x-text="row.jabatan">
+                                    </span>
+                                </template>
+                            </div>
                         </td>
                         {{-- Kolom Absensi Masuk (Foto & Waktu) --}}
                         <td class="px-4 py-3">
@@ -259,12 +267,19 @@
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold"
-                            :class="row.employee_id ? 'bg-purple-100 text-purple-700 border border-purple-200' : 'bg-blue-100 text-blue-700 border border-blue-200'"
-                            x-text="row.employee_id ? 'Karyawan' : 'Murid'">
-                        </span>
-                        <span class="text-[11px] text-gray-400 font-mono font-medium" x-text="'#' + (((currentPage - 1) * perPage) + index + 1)"></span>
+                    <div class="flex flex-col items-end gap-1 shrink-0">
+                        <div class="flex items-center gap-1.5">
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold"
+                                :class="row.employee_id ? 'bg-purple-100 text-purple-700 border border-purple-200' : 'bg-blue-100 text-blue-700 border border-blue-200'"
+                                x-text="row.employee_id ? 'Karyawan' : 'Murid'">
+                            </span>
+                            <span class="text-[11px] text-gray-400 font-mono font-medium" x-text="'#' + (((currentPage - 1) * perPage) + index + 1)"></span>
+                        </div>
+                        <template x-if="row.employee_id && row.jabatan">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 text-gray-700 border border-gray-200"
+                                x-text="row.jabatan">
+                            </span>
+                        </template>
                     </div>
                 </div>
 
@@ -569,6 +584,19 @@
                             <input type="radio" name="type" value="murid" x-model="exportType" class="sr-only">
                         </label>
                     </div>
+                </div>
+
+                {{-- Filter Jabatan (Khusus Karyawan) --}}
+                <div class="flex flex-col gap-1.5" x-show="exportType === 'karyawan'" x-transition>
+                    <label class="text-xs font-bold text-gray-700 uppercase tracking-wider">Filter Jabatan</label>
+                    <select name="jabatan_id" x-model="exportJabatanId" :disabled="exportType !== 'karyawan'"
+                            class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-green-500 focus:ring-1 focus:ring-green-500 shadow-sm bg-white cursor-pointer">
+                        <option value="">Semua Jabatan</option>
+                        <option value="none">Tanpa Jabatan</option>
+                        @foreach ($jabatans as $jabatan)
+                            <option value="{{ $jabatan->id }}">{{ $jabatan->name }}</option>
+                        @endforeach
+                    </select>
                 </div>
 
                 {{-- Pilihan Bulan --}}
