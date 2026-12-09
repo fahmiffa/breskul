@@ -46,6 +46,7 @@ use Tymon\JWTAuth\Facades\JWTAuth;
 use Carbon\Carbon;
 use Intervention\Image\Laravel\Facades\Image;
 use App\Models\FeatureApp;
+use App\Services\AppRole;
 
 class ApiController extends Controller
 {
@@ -1927,6 +1928,16 @@ class ApiController extends Controller
 
     public function submitAbsensi(Request $request)
     {
+        $app = AppRole::isApp();
+
+        if($app == 1)
+        {
+            return response()->json([
+                'success' => false,
+                'message' => 'Fitur telah di batasi, silahkan hubungi pengelola.',
+            ], 403);
+        }   
+
         $user = Auth::user();
         $app = null;
         $studentId = null;

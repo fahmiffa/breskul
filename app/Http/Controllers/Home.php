@@ -234,6 +234,7 @@ class Home extends Controller
         }
 
         // Ambil data absensi karyawan di bulan terpilih
+        $app = AppRole::isApp();
         $jabatans = \App\Models\Jabatan::when($app, function ($query) use ($app) {
             $query->where(function ($q) use ($app) {
                 $q->where('app_id', $app)->orWhereNull('app_id');
