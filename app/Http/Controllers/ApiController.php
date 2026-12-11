@@ -1928,15 +1928,15 @@ class ApiController extends Controller
 
     public function submitAbsensi(Request $request)
     {
-        $app = AppRole::isApp();
+        // $app = AppRole::isApp();
 
-        if($app == 1)
-        {
-            return response()->json([
-                'success' => false,
-                'message' => 'Fitur telah di batasi, silahkan hubungi pengelola.',
-            ], 403);
-        }   
+        // if($app == 1)
+        // {
+        //     return response()->json([
+        //         'success' => false,
+        //         'message' => 'Fitur telah di batasi, silahkan hubungi pengelola.',
+        //     ], 403);
+        // }   
 
         $user = Auth::user();
         $app = null;

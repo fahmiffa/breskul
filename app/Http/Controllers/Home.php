@@ -446,6 +446,8 @@ class Home extends Controller
         $appId = auth()->user()->app->id ?? null;
         $isAppUser = auth()->user()->role == 1 && $appId;
 
+        $isApp = AppRole::isApp();
+
         $items = User::latest()
             ->whereIN('role', [2, 3, 4, 5, 6]) // Role 2 is Siswa, Role 3 is Guru, Role 4 is Karyawan, Role 5 is Keuangan, Role 6 is Akademik
             ->when($isAppUser, function ($query) use ($appId) {
@@ -466,17 +468,17 @@ class Home extends Controller
 
         $classes = [];
         if (config('app.school_mode')) {
-            $classes = Classes::when($isAppUser, function ($q) use ($appId) {
-                $q->where('app', $appId);
+            $classes = Classes::when($isApp, function ($q) use ($isApp) {
+                $q->where('app', $isApp);
             })->get();
         } else {
-            $classes = Prodi::when($isAppUser, function ($q) use ($appId) {
-                $q->where('app', $appId);
+            $classes = Prodi::when($isApp, function ($q) use ($isApp) {
+                $q->where('app', $isApp);
             })->get();
         }
 
-        $jabatans = \App\Models\Jabatan::when($isAppUser, function ($q) use ($appId) {
-            $q->where('app_id', $appId);
+        $jabatans = \App\Models\Jabatan::when($isApp, function ($q) use ($isApp) {
+            $q->where('app_id', $isApp);
         })->orderBy('name', 'asc')->get();
 
         return view('master.akun.index', compact('items', 'classes', 'jabatans'));

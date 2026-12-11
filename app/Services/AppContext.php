@@ -38,8 +38,11 @@ class AppContext
             'name'        => $app->name,
             'school_mode' => in_array('junior', $features),
             'halaqoh'     => in_array('halaqoh', $features),
+            'junior'     => in_array('junior', $features),
+            'senior'     => in_array('senior', $features),
             'rfid'        => in_array('rfid', $features),
             'jurnal'      => in_array('jurnal', $features),
+            'student'      => in_array('student', $features),
             'features'    => $features,
         ];
 
