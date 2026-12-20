@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Home;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\TunggakanController;
 
 Route::get('/informasi/{id}', function ($id) {
     $decoded = base64_decode($id, true);
@@ -45,6 +46,8 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::prefix('dashboard')->middleware(['auth', 'app.context'])->name('dashboard.')->group(function () {
+    Route::get('/tunggakan', [TunggakanController::class, 'index'])->name('tunggakan.index');
+    Route::post('/tunggakan/detail', [TunggakanController::class, 'detail'])->name('tunggakan.detail');
     Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/', [Home::class, 'index'])->name('home');
     Route::get('/panduan', [Home::class, 'panduan'])->name('panduan');

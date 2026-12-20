@@ -68,22 +68,10 @@ class ImportStudentsJob implements ShouldQueue
         DB::beginTransaction();
         try {
             foreach ($dataRows as $row) {
-                // Template order:
-                // [0]=No, [1]=Nama, [2]=NIS, [3]=Jenis Kelamin (L/P), [4]=Alamat, [5]=No HP Siswa, [6]=No HP Orang Tua
+
+                $nis = isset($row[0]) && trim((string) $row[0]) !== '' ? trim((string) $row[0]) : null;
                 $name = isset($row[1]) && trim((string) $row[1]) !== '' ? trim((string) $row[1]) : null;
-
-                $col2 = isset($row[2]) ? trim((string) $row[2]) : '';
-                $col3 = isset($row[3]) ? trim((string) $row[3]) : '';
-
-                // Deteksi otomatis jika file masih menggunakan urutan kolom lama (Gender di kolom 2, NIS di kolom 3)
-                if (in_array(strtoupper($col2), ['L', 'P']) && !in_array(strtoupper($col3), ['L', 'P'])) {
-                    $genderRaw = $col2;
-                    $nis = $col3 !== '' ? $col3 : null;
-                } else {
-                    $nis = $col2 !== '' ? $col2 : null;
-                    $genderRaw = $col3 !== '' ? $col3 : null;
-                }
-
+                $genderRaw = isset($row[2]) && trim((string) $row[2]) !== '' ? trim((string) $row[2]) : null;
                 $alamat = isset($row[4]) && trim((string) $row[4]) !== '' ? trim((string) $row[4]) : null;
                 $hpSiswa = isset($row[5]) && trim((string) $row[5]) !== '' ? trim((string) $row[5]) : null;
                 $hpParent = isset($row[6]) && trim((string) $row[6]) !== '' ? trim((string) $row[6]) : null;
@@ -112,10 +100,10 @@ class ImportStudentsJob implements ShouldQueue
                         // Hanya kolom yang terisi di file yang akan menimpa data lama
                         $studentData = array_filter([
                             'nis'       => $nis,
-                            // 'gender'    => $gender,
+                            'gender'    => $gender,
                             // 'alamat'    => $alamat,
                             // 'hp_siswa'  => $hpSiswa,
-                            'hp_parent' => $hpParent,
+                            // 'hp_parent' => $hpParent,
                         ], fn ($v) => $v !== null);
 
                         $studentData['updated_at'] = now();
@@ -125,12 +113,14 @@ class ImportStudentsJob implements ShouldQueue
                             ->update($studentData);
 
                         // Update user terkait (username & password tidak diubah)
+                         $username = self::usernameFromName($name);
                         if (! empty($existing->user)) {
                             DB::table('users')
                                 ->where('id', $existing->user)
                                 ->update([
                                     'name'  => $name,
-                                    'nomor' => $hpParent,
+                                    'username' => $username,
+                                    // 'nomor' => $hpParent,
                                     'updated_at' => now()
                                 ]);
                         }
@@ -163,44 +153,44 @@ class ImportStudentsJob implements ShouldQueue
                         $updated++;
                     } else {
                         // ===== INSERT (murid baru) =====
-                        $username = self::usernameFromName($name);
+                        // $username = self::usernameFromName($name);
 
-                        $userId = DB::table('users')->insertGetId([
-                            'name'       => $name,
-                            'username'   => $username,
-                            'password'   => Hash::make('breskul'),
-                            'role'       => 2,
-                            'status'     => 1,
-                            'created_at' => now(),
-                            'updated_at' => now(),
-                        ]);
+                        // $userId = DB::table('users')->insertGetId([
+                        //     'name'       => $name,
+                        //     'username'   => $username,
+                        //     'password'   => Hash::make('breskul'),
+                        //     'role'       => 2,
+                        //     'status'     => 1,
+                        //     'created_at' => now(),
+                        //     'updated_at' => now(),
+                        // ]);
 
-                        $studentId = DB::table('students')->insertGetId([
-                            'name'       => $name,
-                            'user'       => $userId,
-                            'app'        => $this->appId,
-                            'gender'     => $gender,
-                            'nis'        => $nis,
-                            'alamat'     => $alamat,
-                            'hp_siswa'   => $hpSiswa,
-                            'hp_parent'  => $hpParent,
-                            'boarding'   => false,
-                            'created_at' => now(),
-                            'updated_at' => now(),
-                        ]);
+                        // $studentId = DB::table('students')->insertGetId([
+                        //     'name'       => $name,
+                        //     'user'       => $userId,
+                        //     'app'        => $this->appId,
+                        //     'gender'     => $gender,
+                        //     'nis'        => $nis,
+                        //     'alamat'     => $alamat,
+                        //     'hp_siswa'   => $hpSiswa,
+                        //     'hp_parent'  => $hpParent,
+                        //     'boarding'   => false,
+                        //     'created_at' => now(),
+                        //     'updated_at' => now(),
+                        // ]);
 
-                        DB::table('heads')->insert([
-                            'student_id'  => $studentId,
-                            'app'         => $this->appId,
-                            'academic_id' => $akademik->id,
-                            'class_id'    => $isSchoolMode ? $this->classId : null,
-                            'prodi_id'    => ! $isSchoolMode ? $this->classId : null,
-                            'status'      => 1,
-                            'created_at'  => now(),
-                            'updated_at'  => now(),
-                        ]);
+                        // DB::table('heads')->insert([
+                        //     'student_id'  => $studentId,
+                        //     'app'         => $this->appId,
+                        //     'academic_id' => $akademik->id,
+                        //     'class_id'    => $isSchoolMode ? $this->classId : null,
+                        //     'prodi_id'    => ! $isSchoolMode ? $this->classId : null,
+                        //     'status'      => 1,
+                        //     'created_at'  => now(),
+                        //     'updated_at'  => now(),
+                        // ]);
 
-                        $inserted++;
+                        // $inserted++;
                     }
                 }
 

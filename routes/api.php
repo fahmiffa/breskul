@@ -9,6 +9,8 @@ Route::post('/webhook', [Home::class, 'midtransHook']);
 Route::post('/saldo/transaksi', [ApiController::class, 'rfidRiwayatSaldo']);
 Route::post('/push', [ApiController::class, 'push']);
 Route::post('/state', [ApiController::class, 'state']);
+Route::post('/cek', [ApiController::class, 'cek']);
+Route::post('/hook', [ApiController::class, 'hook']);
 
 Route::post('/status', function () {
     return response()->json([

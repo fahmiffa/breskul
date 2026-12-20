@@ -51,6 +51,64 @@ use App\Services\AppRole;
 class ApiController extends Controller
 {
 
+    public function hook(Request $request)
+    {
+        Log::channel('hook')->info('webhook', $request->all());
+    }
+
+    public function cek(Request $request)
+    {
+
+        $validator = Validator::make(
+            $request->all(),
+            [
+                'nis' => 'required|exists:students,nis',
+            ],
+            [
+                'nis.required' => 'NIS wajib diisi.',
+                'nis.exists'   => 'NIS tidak ditemukan.',
+            ]
+        );
+        if ($validator->fails()) {
+            return response()->json([
+                'errors' => $validator->errors(),
+            ], 400);
+        }
+      
+        try {
+            DB::beginTransaction();
+
+            $st = Students::where('nis', $request->nis)->firstOrFail();
+            $st->card = 1;
+            $st->save();
+
+            $kelas = $st->Kelas()->wherePivot('status', 'aktif')->first();
+
+            DB::commit();
+
+            return response()->json([
+                'status'  => true,
+                "kelas"   => $st->reg->kelas->name ?? 'Siswa belum punya kelas aktif',
+                "name"    => $st->name,
+            ], 200);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'status'  => false,
+                'message' => 'NIS tidak ditemukan',
+            ], 404);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'status'  => false,
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+
+    }
+
     public function forget(Request $request, Whatsapp $whatsapp)
     {
 
@@ -336,7 +394,13 @@ class ApiController extends Controller
         $deviceId = $request->header('Device-ID', 'UNKNOWN_DEVICE');
         $device   = ApiKey::where('key', $deviceId)->first();
         $body     = $request->all();
+        // dd($body);
         if ($device) {
+
+            if($request->par == "data")
+            {
+                return $this->dataGate($request->app);
+            }
 
             if(!$request->uid)
             {
@@ -346,7 +410,10 @@ class ApiController extends Controller
                 ], 400);
             }
 
-            $student = Students::where('rfid', $request->uid)->first();
+            $student = Students::where('rfid', $request->uid)
+            ->orWhere('nis', $request->uid)
+            ->first();
+
             if ($student) {
 
                 if($request->par == "saldo")
@@ -355,6 +422,10 @@ class ApiController extends Controller
                 }
                 else
                 {
+                    if($request->app)
+                    {
+                        return $this->qrGate($student);
+                    }
                     return $this->absenGate($student);
                 }
             } else {
@@ -420,6 +491,20 @@ class ApiController extends Controller
         ], 200);
     }
 
+    public function dataGate($app)
+    {
+       
+        $res = DB::table('students')
+        ->select('name', 'nis')
+        ->where('app', $app)
+        ->get();
+
+        return response()->json([
+            'success' => true,
+            'data'     => $res
+        ], 200);
+    }
+
     public function absenGate(Students $student)
     {
         $app = $student->app;
@@ -469,6 +554,52 @@ class ApiController extends Controller
             ], 400);
         }
 
+        $today = $now->toDateString();
+
+        $exists = Present::where('student_id',$student->id)
+                            ->whereDate('waktu',$today)
+                            ->where('status',$type)
+                            ->exists();
+
+        if($exists)
+        {
+          return response()->json([
+            'succes' => true,
+            'message' => "Sudah Absensi ".$type." Hari ini",
+          ]);
+        }
+
+        $pres             = new Present;
+        $pres->student_id = $student->id;
+        $pres->app        = $student->app;
+        $pres->waktu      = date("Y-m-d H:i:s");
+        $pres->status     = $type;
+        $pres->save();
+
+        if ($student->users?->fcm) {
+            $message = [
+                "topic" => "user_" . $student->users->id,
+                "title" => "Absensi Berhasil",
+                "body"  => "Anda berhasil absensi " . $type . " pada " . $pres->time,
+            ];
+            ProcessFcm::dispatch($message);
+        }
+
+        return response()->json([
+            'success' => true,
+            'msg'     => $student->name,
+        ], 200);
+    }
+
+    public function qrGate(Students $student)
+    {
+
+     Log::channel('absensi')->info('Absensi QR', [
+                    'student' => $student->name,
+                ]);
+
+        $type =  'masuk';
+        $now = now();
         $today = $now->toDateString();
 
         $exists = Present::where('student_id',$student->id)

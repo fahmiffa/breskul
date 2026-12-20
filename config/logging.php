@@ -58,6 +58,12 @@ return [
             'level'  => 'debug',
         ],
 
+        'hook'    => [
+            'driver' => 'single',
+            'path'   => storage_path('logs/hook.log'),
+            'level'  => 'debug',
+        ],
+
         'payment'    => [
             'driver' => 'single',
             'path'   => storage_path('logs/payment.log'),
