@@ -29,6 +29,7 @@ class LoadAppContext
             'app.features'    => $this->context->get('features', []),
             'app.current_id'  => $this->context->get('id'),
             'app.student'  => $this->context->get('student'),
+            'app.payment_ponpes' => $this->context->get('payment_ponpes')
         ]);
 
         return $next($request);
