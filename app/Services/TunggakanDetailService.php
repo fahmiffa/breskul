@@ -23,7 +23,10 @@ use App\Models\Students;
  */
 class TunggakanDetailService
 {
-    public const HEADERS = ['Nama', 'L/P', 'Status', 'Jenis Pembayaran', 'Rincian / Periode', 'Nominal'];
+    public const HEADERS = ['Nama', 'L/P', 'Status', 'Jenis Pembayaran', 'Rincian / Periode', 'Nominal', 'Status Pembayaran'];
+
+    /** Jumlah baris yang dilewati karena nama siswa tidak ditemukan di database. */
+    public int $lastSkippedCount = 0;
 
     /** Nama kolom identitas di file sumber (dibandingkan tanpa beda huruf besar/kecil). */
     protected array $identityColumns = [
@@ -46,7 +49,7 @@ class TunggakanDetailService
     /**
      * @return array<int, array{0:string,1:?string,2:?string,3:string,4:string,5:float}>
      */
-    public function extract(string $path): array
+    public function extract(string $path, bool $includeLunas = false): array
     {
         $reader = IOFactory::createReaderForFile($path);
         $reader->setReadDataOnly(true);
@@ -114,6 +117,7 @@ class TunggakanDetailService
 
             $status = $colStatus !== null ? $this->clean($row[$colStatus] ?? null) : null;
             $gender = $colGender !== null ? $this->clean($row[$colGender] ?? null) : null;
+            $adaTunggakan = false;
 
             for ($c = $firstSpp; $c < $endCol; $c++) {
                 $nominal = $this->toNumber($row[$c] ?? null);
@@ -122,7 +126,13 @@ class TunggakanDetailService
                 }
 
                 $label = $header[$c] !== '' ? $header[$c] : 'Kolom ' . Coordinate::stringFromColumnIndex($c + 1);
-                $result[] = [$nama, $gender, $status, $this->jenisFor($label), $label, $nominal];
+                $result[] = [$nama, $gender, $status, $this->jenisFor($label), $label, $nominal, 'belum'];
+                $adaTunggakan = true;
+            }
+
+            // Santri tanpa satu pun tunggakan dianggap lunas (satu baris per santri).
+            if ($includeLunas && ! $adaTunggakan) {
+                $result[] = [$nama, $gender, $status, null, null, 0.0, 'lunas'];
             }
         }
 
@@ -133,19 +143,19 @@ class TunggakanDetailService
         }
         unset($x);
         usort($result, function ($a, $b) {
-            return [mb_strtolower($a[0]), mb_strtolower($a[3]), $a[6]]
-               <=> [mb_strtolower($b[0]), mb_strtolower($b[3]), $b[6]];
+            return [mb_strtolower($a[0]), mb_strtolower((string) $a[3]), $a[7]]
+            <=> [mb_strtolower($b[0]), mb_strtolower((string) $b[3]), $b[7]];
         });
 
-        return array_map(fn ($x) => array_slice($x, 0, 6), $result);
+        return array_map(fn ($x) => array_slice($x, 0, 7), $result);
     }
 
   
-    public function toArray(string $path, ?int $appId = null): array
+    public function toArray(string $path, ?int $appId = null, bool $includeLunas = false): array
     {
         $query = Students::query()->select('id', 'name')->orderBy('id');
         if ($appId !== null) {
-            $query->where('app', 1);
+            $query->where('app', $appId);
         }
 
         // Peta: nama (huruf kecil, spasi dirapikan) => id santri.
@@ -159,23 +169,30 @@ class TunggakanDetailService
         }
 
         $result = [];
-        foreach ($this->extract($path) as $r) {
-            $key = mb_strtolower(trim(preg_replace('/\s+/', ' ', $r[0])));
+        $skipped = 0;
 
-            if (! isset($map[$key])) {
+        foreach ($this->extract($path, $includeLunas) as $r) {
+            $key = mb_strtolower(trim(preg_replace('/\s+/', ' ', $r[0])));
+            $studentId = $map[$key] ?? null;
+
+            if ($studentId === null) {
+                $skipped++;
                 continue; // nama tidak ada di database, lewati
             }
 
             $result[] = [
-                'students_id'      => $map[$key],
-                'nama'             => $r[0],
-                'jk'               => $r[1],
-                'status'           => $r[2],
-                'jenis_pembayaran' => $r[3],
-                'rincian'          => $r[4],
-                'nominal'          => (int) round($r[5]),
+                'student_id' => $studentId,
+                'nama'       => $r[0],
+                'type'       => $r[3],
+                'keterangan' => $r[4],
+                'nominal'    => (int) round($r[5]),
+                'status'     => $r[6] === 'belum' ? 0 : 1,
+                'created_at' => now(),
+                'updated_at' => now(),
             ];
         }
+
+        $this->lastSkippedCount = $skipped;
 
         return $result;
     }

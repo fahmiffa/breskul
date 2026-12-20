@@ -36,8 +36,18 @@ class Menu extends Model
             return true;
         }
 
+        $activeFeatures = config('app.features', []);
+        $activeFeatures = is_array($activeFeatures) ? $activeFeatures : [];
+
         foreach ($this->visibility_config as $key => $value) {
-            if (config("app.{$key}") != $value) {
+            $actual = config("app.{$key}");
+
+            // Fitur dari tabel features yang tidak punya config khusus tetap dikenali
+            if ($actual === null && in_array($key, $activeFeatures, true)) {
+                $actual = true;
+            }
+
+            if ($actual != $value) {
                 return false;
             }
         }

@@ -36,7 +36,7 @@ class AppContext
         $this->settings = [
             'id'          => $app->id,
             'name'        => $app->name,
-            'payment_ponpes' => in_array('payment_ponpes',$features),
+            'payment'    => in_array('payment',$features),
             'school_mode' => in_array('junior', $features),
             'halaqoh'     => in_array('halaqoh', $features),
             'junior'     => in_array('junior', $features),

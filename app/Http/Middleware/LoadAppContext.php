@@ -28,8 +28,8 @@ class LoadAppContext
             'app.rfid' => $this->context->get('rfid', false),
             'app.features'    => $this->context->get('features', []),
             'app.current_id'  => $this->context->get('id'),
-            'app.student'  => $this->context->get('student'),
-            'app.payment_ponpes' => $this->context->get('payment_ponpes')
+            'app.student'  => $this->context->get('student',false),
+            'app.payment' => $this->context->get('payment',false),
         ]);
 
         return $next($request);

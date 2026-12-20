@@ -47,6 +47,8 @@ Route::middleware('guest')->group(function () {
 
 Route::prefix('dashboard')->middleware(['auth', 'app.context'])->name('dashboard.')->group(function () {
     Route::get('/tunggakan', [TunggakanController::class, 'index'])->name('tunggakan.index');
+    Route::get('/tunggakan/create', [TunggakanController::class, 'create'])->name('tunggakan.create');
+    Route::post('/tunggakan', [TunggakanController::class, 'store'])->name('tunggakan.store');
     Route::post('/tunggakan/detail', [TunggakanController::class, 'detail'])->name('tunggakan.detail');
     Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/', [Home::class, 'index'])->name('home');
@@ -288,6 +290,7 @@ Route::prefix('dashboard')->middleware(['auth', 'app.context'])->name('dashboard
         Route::middleware('permission:menu.fitur')->group(function () {
             Route::resource('fitur', App\Http\Controllers\FeatureController::class);
             Route::resource('feature', App\Http\Controllers\FeatureController::class)->names('feature');
+            Route::resource('menu', App\Http\Controllers\MenuController::class)->except(['show']);
             Route::get('role-permission', [App\Http\Controllers\RolePermissionController::class, 'index'])->name('role-permission.index');
             Route::post('role-permission/toggle', [App\Http\Controllers\RolePermissionController::class, 'toggle'])->name('role-permission.toggle');
             Route::post('role-permission/{role}', [App\Http\Controllers\RolePermissionController::class, 'updateRolePermissions'])->name('role-permission.update');
